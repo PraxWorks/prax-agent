@@ -1,6 +1,9 @@
 {
   "name": "praxagent",
-  "version": "1.0.0",
+  "version": "2.0.0-beta.1",
+  "publishConfig": {
+    "tag": "beta"
+  },
   "description": "Open-source coding agent runtime — test-verify-fix loops, persistent memory, multi-model orchestration",
   "bin": {
     "prax": "bin/prax.js"
@@ -18,11 +21,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ChanningLua/prax-agent.git"
+    "url": "git+https://github.com/PraxWorks/prax-agent.git"
   },
-  "homepage": "https://github.com/ChanningLua/prax-agent",
+  "homepage": "https://github.com/PraxWorks/prax-agent",
   "bugs": {
-    "url": "https://github.com/ChanningLua/prax-agent/issues"
+    "url": "https://github.com/PraxWorks/prax-agent/issues"
   },
   "engines": {
     "node": ">=14"
@@ -35,17 +38,30 @@
     "docs/7x24-harness-architecture-evolution.md",
     "docs/CORE-PRINCIPLES.md",
     "docs/BENCHMARKS.md",
+    "docs/assets/work-replay.svg",
+    "docs/assets/work-replay.zh-CN.svg",
     "docs/assets/benchmark-frameworks.svg",
     "docs/assets/benchmark-prax-improvement.svg",
     "docs/history/prax-shift-v2.md",
+    "docs/v1/",
     "CONTRIBUTING.md",
     "docs/getting-started.md",
+    "docs/work.md",
+    "docs/conversation-handoff.md",
     "docs/codex-project-install.md",
     "docs/prax-shift-spec.md",
     "docs/repository-harness.md",
     "docs/verification-tasks.md",
+    "docs/investigation.md",
+    "docs/delivery.md",
+    "docs/experiments.md",
+    "docs/brief.md",
+    "docs/schedule.md",
+    "examples/brief/",
+    "examples/investigation/",
     "docs/recipes/",
     "docs/tutorials/",
+    "CHANGELOG.md",
     "README.md",
     "README.zh-CN.md",
     "LICENSE",

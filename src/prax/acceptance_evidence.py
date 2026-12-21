@@ -7,7 +7,41 @@ absence of a familiar summary alone is not evidence that no test ran.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+from pathlib import Path
+
+
+def candidate_digest(repositories: list[dict]) -> str:
+    """Identify the exact Git state inspected, independent of the run window."""
+    data = json.dumps(repositories, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def read_case_report(path: Path, status: str) -> tuple[dict[str, str], str]:
+    """Read an opt-in verifier's per-test results separately from human output."""
+    if path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
+        raise ValueError("缺少逐项测试记录，请重新验收")
+    data = path.read_bytes()
+    try:
+        rows = json.loads(data)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError("逐项测试记录无法读取") from exc
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("没有实际执行的测试记录")
+    cases = {}
+    for row in rows:
+        if (not isinstance(row, list) or len(row) != 2 or not isinstance(row[0], str)
+                or not row[0].strip() or row[1] not in ("pass", "fail", "skip")):
+            raise ValueError("逐项测试记录格式错误")
+        name, outcome = row
+        if name in cases:
+            raise ValueError("存在同名测试，无法逐项核对，请为用例指定不同的名称")
+        cases[name] = outcome
+    if (status == "FEATURE-FAIL") != ("fail" in cases.values()):
+        raise ValueError("逐项测试结果与验收状态不一致")
+    return cases, hashlib.sha256(data).hexdigest()
 
 
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")

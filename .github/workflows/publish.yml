@@ -1,7 +1,6 @@
 name: Publish to npm
 
-# Publishes praxagent to npm via OIDC trusted publishing — no token stored.
-# Trigger by publishing a GitHub Release, or run manually from the Actions tab.
+# Both triggers require the tag of this beta. The manual run is for retries.
 on:
   release:
     types: [published]
@@ -9,22 +8,40 @@ on:
 
 permissions:
   contents: read
-  id-token: write  # required for OIDC trusted publishing
+  id-token: write
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
           node-version: latest
           registry-url: "https://registry.npmjs.org"
 
+      - name: Check beta release
+        env:
+          IS_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          node <<'JS'
+          const assert = require("node:assert/strict");
+          const { name, version, publishConfig } = require("./package.json");
+          assert.equal(name, "praxagent");
+          assert.match(version, /^\d+\.\d+\.\d+-beta\.[1-9]\d*$/);
+          assert.equal(publishConfig.tag, "beta");
+          assert.equal(process.env.GITHUB_REF, "refs/tags/v" + version);
+          if (process.env.GITHUB_EVENT_NAME === "release") {
+            assert.equal(process.env.IS_PRERELEASE, "true");
+          }
+          JS
+
       # Trusted publishing requires npm >= 11.5.1
       - name: Update npm
         run: npm install -g npm@latest
 
-      - name: Publish
-        run: npm publish
+      - name: Publish beta
+        run: npm publish --tag beta

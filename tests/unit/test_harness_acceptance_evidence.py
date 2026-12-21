@@ -1,12 +1,13 @@
 """Offline subprocess checks: exit zero is insufficient when every test skips."""
 from __future__ import annotations
 
+import hashlib
 import sys
 
 import pytest
 
 from prax.acceptance_evidence import non_execution_reason
-from prax.repository_harness import command
+from prax.repository_harness import _acceptance, command
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +19,28 @@ def isolated_pytest(monkeypatch):
 def run(tmp_path, runner, *arguments):
     return command([sys.executable, "-B", "-m", runner, *arguments],
                    tmp_path, 20, tmp_path / "acceptance.log")
+
+
+def test_case_evidence_is_opt_in_and_binds_both_files_to_the_candidate(tmp_path, monkeypatch):
+    spec = {"cwd": ".", "argv": [sys.executable, "-c", "print('ok')"]}
+    log = tmp_path / "verify-0.log"
+    monkeypatch.delenv("PRAX_CASE_EVIDENCE", raising=False)
+    assert _acceptance(spec, tmp_path, 10, log, [])["status"] == "PASS"
+    monkeypatch.setenv("PRAX_CASE_EVIDENCE", "1")
+    missing = _acceptance(spec, tmp_path, 10, log, [])
+    assert missing["status"] == "HARNESS-ERROR" and "evidence_error" in missing
+    assert missing["case_report_invalid"] is True
+    spec["argv"][-1] = (
+        "import os,json; from pathlib import Path; "
+        "Path(os.environ['PRAX_CASE_REPORT']).write_text(json.dumps([['case','fail']])); "
+        "print('assertion failed'); raise SystemExit(1)"
+    )
+    result = _acceptance(spec, tmp_path, 10, log, [{"head": "a"}])
+    assert result["status"] == "FEATURE-FAIL"
+    assert result["log_sha256"] == hashlib.sha256(log.read_bytes()).hexdigest()
+    assert result["cases_sha256"] == hashlib.sha256(log.with_suffix(".cases.json").read_bytes()).hexdigest()
+    other = _acceptance(spec, tmp_path, 10, tmp_path / "verify-1.log", [{"head": "b"}])
+    assert result["candidate_sha256"] != other["candidate_sha256"]
 
 
 @pytest.mark.parametrize("case,expected", [

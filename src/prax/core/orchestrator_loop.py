@@ -20,14 +20,21 @@ from __future__ import annotations
 
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable, Protocol
-
+from typing import Any, Protocol
 
 VERIFY_PASS = "PASS"
 VERIFY_FEATURE_FAIL = "FEATURE-FAIL"
 VERIFY_HARNESS_ERROR = "HARNESS-ERROR"
-_VERIFY_STATUSES = frozenset({VERIFY_PASS, VERIFY_FEATURE_FAIL, VERIFY_HARNESS_ERROR})
+VERIFY_ANSWER_ONLY = "ANSWER-ONLY"
+VERIFY_REVIEW = "REVIEW-REQUIRED"
+_VERIFY_STATUSES = frozenset({VERIFY_PASS, VERIFY_FEATURE_FAIL, VERIFY_HARNESS_ERROR,
+                              VERIFY_ANSWER_ONLY, VERIFY_REVIEW})
+
+
+class StepInterrupted(RuntimeError):
+    """A live worker lost its stream. Its side effects must not be replayed."""
 
 
 @dataclass
@@ -41,12 +48,13 @@ class StepResult:
 
 @dataclass
 class VerifyResult:
-    """Outcome of one verification check with an explicit three-state verdict.
+    """Outcome of one verification check.
 
     ``passed`` remains for backward compatibility with existing custom
     verifiers. When ``status`` is omitted it is derived as PASS/FEATURE-FAIL.
     HARNESS-ERROR is explicit: it means the acceptance environment or verifier
-    failed, not that the product behavior is wrong.
+    failed, not that the product behavior is wrong. ANSWER-ONLY delivers an
+    explanation without asserting that the observed incident was verified.
     """
 
     passed: bool
@@ -69,7 +77,7 @@ class OrchestrationOutcome:
     stop_reason: str  # verified | max_iterations | completed_no_verify
     #                   | awaiting_approval | approval_rejected | executor_error
     #                   | stuck_no_progress | harness_error
-    #                   | approval_unconfigured
+    #                   | approval_unconfigured | review_required | connection_interrupted
     iterations: int
     verified: bool
 
@@ -170,6 +178,10 @@ class OrchestratorLoop:
 
         # A cached completion is a claim, not fresh acceptance evidence.
         prior = self._journal.result_for("outcome")
+        if isinstance(prior, dict) and prior.get("stop_reason") in {"review_required", "connection_interrupted"}:
+            # A new, explicit task must reconcile the workspace first. Resuming
+            # this journal is not permission to repeat a possibly completed action.
+            return OrchestrationOutcome(prior["stop_reason"], prior["iterations"], False)
         if isinstance(prior, dict) and prior.get("verified"):
             iterations = int(prior.get("iterations", 0))
             if self._verifier is None:
@@ -180,6 +192,8 @@ class OrchestratorLoop:
                                                          "output": verdict.output})
             if verdict.passed:
                 return self._finish("verified", iterations, True)
+            if verdict.status == VERIFY_REVIEW:
+                return self._finish("review_required", iterations, False)
             if verdict.status == VERIFY_HARNESS_ERROR:
                 return self._finish("harness_error", iterations, False)
             self._journal.record("outcome", output={"verified": False,
@@ -199,6 +213,10 @@ class OrchestratorLoop:
             and (e.get("output") or {}).get("status") == VERIFY_HARNESS_ERROR
         )
         iteration = max(0, iteration)
+        # A resumed offline verifier may have observed multiple transient
+        # harness errors for a single step. Count real writes once.
+        if self._journal.result_for("delivery_restored") and self._journal.result_for("delivery_checkpoint"):
+            iteration = sum(1 for e in events if e.get("step") == "step")
         feedback = self._last_feedback(events)
         resumed = self._journal.result_for("resume_verify")
         if resumed and not resumed.get("passed"):
@@ -271,6 +289,11 @@ class OrchestratorLoop:
             # the run dying with a traceback.
             try:
                 step = self._executor.run(instruction, session_id=self._session_id)
+            except StepInterrupted:
+                self._journal.record("step_error", output={"error": "connection_interrupted",
+                                                         "attempt": consecutive_errors + 1},
+                                     iteration=iteration)
+                return self._finish("connection_interrupted", iteration + 1, False)
             except Exception as exc:  # noqa: BLE001 — must catch all to stay alive
                 consecutive_errors += 1
                 self._journal.record(
@@ -317,6 +340,10 @@ class OrchestratorLoop:
 
             if verdict.passed:
                 return self._finish("verified", iteration, True)
+            if verdict.status == VERIFY_REVIEW:
+                return self._finish("review_required", iteration, False)
+            if verdict.status == VERIFY_ANSWER_ONLY:
+                return self._finish("answered_unverified", iteration, False)
             if verdict.status == VERIFY_HARNESS_ERROR:
                 # Environment/verifier failures are not product failures. Do
                 # not feed them to the coding agent or burn the retry budget;
@@ -362,7 +389,7 @@ class OrchestratorLoop:
             if e.get("step") == "verify":
                 out = e.get("output") or {}
                 status = out.get("status")
-                if out.get("passed") or status == VERIFY_HARNESS_ERROR:
+                if out.get("passed") or status in {VERIFY_HARNESS_ERROR, VERIFY_REVIEW}:
                     feedback = None
                 else:
                     # Old journals have no status; their false result retains

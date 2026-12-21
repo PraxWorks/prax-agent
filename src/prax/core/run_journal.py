@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,7 @@ class RunJournal:
         self._run_id = run_id
         self._dir = Path(cwd) / ".prax" / "runs" / run_id
         self._path = self._dir / "journal.jsonl"
+        self._writer = threading.RLock()
 
     @property
     def run_id(self) -> str:
@@ -45,6 +47,10 @@ class RunJournal:
 
     def events(self) -> list[dict[str, Any]]:
         """All valid events in order; corrupt / truncated lines are skipped."""
+        with self._writer:
+            return self._read()
+
+    def _read(self) -> list[dict[str, Any]]:
         if not self._path.exists():
             return []
         out: list[dict[str, Any]] = []
@@ -54,7 +60,7 @@ class RunJournal:
                 continue
             try:
                 obj = json.loads(line)
-            except Exception:
+            except (ValueError, RecursionError):
                 continue  # truncated crash tail or corrupt line — skip it
             if isinstance(obj, dict):
                 out.append(obj)
@@ -62,7 +68,12 @@ class RunJournal:
 
     def append(self, event: dict[str, Any]) -> dict[str, Any]:
         """Stamp seq/ts/version, durably append one line, return the event."""
-        existing = self.events()
+        # The connection monitor and the main loop share this run's writer.
+        with self._writer:
+            return self._append(event)
+
+    def _append(self, event: dict[str, Any]) -> dict[str, Any]:
+        existing = self._read()
         next_seq = 1 + max((e.get("seq", -1) for e in existing), default=-1)
 
         enriched = dict(event)

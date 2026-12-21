@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 351" width="960" height="351" role="img" aria-labelledby="title desc">
+  <title id="title">Prax fixes parsing of empty values in python-dotenv</title>
+  <desc id="desc">New tests catch a bug missed by 50 original tests. The fix passes 71 checks in isolated verification.</desc>
+  <style>
+    text { font: 20px "SFMono-Regular", Consolas, "Liberation Mono", "PingFang SC", "Noto Sans CJK SC", monospace }
+    .header { font: 600 18px -apple-system, "Segoe UI", "PingFang SC", sans-serif }
+    @media (prefers-reduced-motion: no-preference) {
+      .line { animation: reveal .25s ease-out backwards }
+      @keyframes reveal { from { opacity: 0 } to { opacity: 1 } }
+    }
+  </style>
+  <rect x="1" y="1" width="958" height="349" rx="14" fill="#101825" stroke="#334055"/>
+  <path d="M1 58h958" stroke="#334055"/>
+  <path d="M28 21l9 8-9 8m14 0h12" fill="none" stroke="#72e3ba" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+  <text class="header" x="72" y="36" fill="#f3f7ff">prax work <tspan fill="#9aadc7"> / python-dotenv</tspan></text>
+  <text class="header" x="930" y="36" text-anchor="end" fill="#b8c9e3">Terminal excerpts</text>
+  <g class="line" style="animation-delay:0.00s">
+    <text x="87" y="94" text-anchor="end" fill="#9aadc7">14s</text>
+    <text x="113" y="94" fill="#e3e9f3">Reproduce the misread value in memory with LABEL= # note.</text>
+  </g>
+  <g class="line" style="animation-delay:0.62s">
+    <text x="87" y="132" text-anchor="end" fill="#9aadc7">67s</text>
+    <text x="113" y="132" fill="#e3e9f3">All 50 existing tests passed. Both parsers reproduced the bug.</text>
+  </g>
+  <g class="line" style="animation-delay:1.24s">
+    <text x="87" y="170" text-anchor="end" fill="#9aadc7">81s</text>
+    <text x="113" y="170" fill="#e3e9f3">Added tests/test_value_comments.py</text>
+  </g>
+  <g class="line" style="animation-delay:1.86s">
+    <text x="87" y="208" text-anchor="end" fill="#9aadc7">87s</text>
+    <text x="113" y="208" fill="#ffc87b">Python step #5 failed with exit code 1.</text>
+  </g>
+  <g class="line" style="animation-delay:2.48s">
+    <text x="87" y="246" text-anchor="end" fill="#9aadc7">94s</text>
+    <text x="113" y="246" fill="#e3e9f3">Updated src/dotenv/parser.py</text>
+  </g>
+  <g class="line" style="animation-delay:3.10s">
+    <text x="87" y="284" text-anchor="end" fill="#9aadc7">115s</text>
+    <text x="113" y="284" fill="#a1c9ff">Independent review · look for counterexamples and select tests.</text>
+  </g>
+  <g class="line" style="animation-delay:3.72s">
+    <text x="87" y="322" text-anchor="end" fill="#9aadc7">173s</text>
+    <text x="113" y="322" fill="#79e9bc">Prax · pytest · 71 passed, 0 failed, 0 errors, 0 skipped</text>
+  </g>
+</svg>

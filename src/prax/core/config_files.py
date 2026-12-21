@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 
 
-def load_models_config(cwd: str | None = None) -> dict:
+def load_models_config(cwd: str | None = None, *, include_project: bool = True) -> dict:
     current_dir = Path(cwd or Path.cwd())
 
     # Load built-in global default
@@ -40,7 +40,7 @@ def load_models_config(cwd: str | None = None) -> dict:
 
     # Load project local config (.prax/models.yaml)
     local_cfg_path = current_dir / ".prax" / "models.yaml"
-    if local_cfg_path.exists():
+    if include_project and local_cfg_path.exists():
         try:
             local_cfg = yaml.safe_load(local_cfg_path.read_text(encoding="utf-8")) or {}
             return load_merged_models_config(global_cfg, local_cfg)

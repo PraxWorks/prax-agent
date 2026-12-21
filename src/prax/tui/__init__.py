@@ -3,7 +3,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from .app import PraxTUI
+
+def __getattr__(name: str):
+    """Let the CLI and integrations import the entry point without the optional UI."""
+    if name == "PraxTUI":
+        from .app import PraxTUI
+        return PraxTUI
+    raise AttributeError(name)
 
 
 def launch_tui(
@@ -21,6 +27,12 @@ def launch_tui(
         agent_name: Name of the current agent
         model_name: Name of the current model
     """
+    try:
+        from . import PraxTUI
+    except ModuleNotFoundError as exc:
+        if (exc.name or "").partition(".")[0] in {"textual", "rich"}:
+            raise SystemExit("To use --tui, run python -m pip install textual rich in the Prax environment.") from None
+        raise
     if event_bus is None:
         from ..core.event_bus import EventBus
         event_bus = EventBus()

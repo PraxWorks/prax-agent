@@ -6,6 +6,10 @@
 
 本页以 `main` 分支的源码为准。请按需要选择下面的安装和使用步骤；实际运行任务、修改业务代码或开启定时任务，都需要另行确认，不能从安装操作中推定已获授权。
 
+## 试用 Prax Work 2.0 Beta 1
+
+拿到 Beta 候选包或相应源码后，按[安装、配置和第一次交办](work.md)完成环境检查。在 macOS 上可通过 `prax work` 用自然语言交办任务、查看进度与独立验收结果。执行器可直接修改当前工作区。下面固定版本的 1.0 安装命令仅供维护旧工作流使用。
+
 ## Step 1 · 安装 Prax
 
 ### 从源码安装
@@ -15,7 +19,7 @@
 在准备保存源码的目录中执行以下命令。如果已经下载过源码或创建过虚拟环境，先检查现有版本，不要覆盖重建：
 
 ```bash
-git clone https://github.com/ChanningLua/prax-agent.git
+git clone https://github.com/PraxWorks/prax-agent.git
 cd prax-agent
 python3 -m venv .venv
 .venv/bin/python -m pip install -e .
@@ -190,4 +194,4 @@ Claude 的 `doctor` 会更新安装状态和历史记录，也可能初始化记
 - 只测不修：[一次性验证](verification-tasks.md)。
 - 入门教程：[支持反馈摘要](tutorials/support-digest.md)、[AI 新闻日报](tutorials/ai-news-daily.md)。
 - 内容工作：[文章流水线](recipes/article-batch.md)、[热点文章](recipes/hotspot-article.md)。
-- 提供反馈：[GitHub Issues](https://github.com/ChanningLua/prax-agent/issues)。请说明 Prax 版本、使用方式、涉及的范围、具体错误，以及哪些步骤尚未执行。提交前去除敏感信息，不要上传凭证。
+- 提供反馈：[GitHub Issues](https://github.com/PraxWorks/prax-agent/issues)。请说明 Prax 版本、使用方式、涉及的范围、具体错误，以及哪些步骤尚未执行。提交前去除敏感信息，不要上传凭证。

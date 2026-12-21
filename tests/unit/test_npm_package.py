@@ -25,7 +25,8 @@ def test_npm_runtime_metadata():
     package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     dependencies = (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
-    assert package["version"] == project["version"] == __version__
+    assert package["version"] == __version__
+    assert project["version"] == __version__.replace("-beta.", "b")
     assert [line for line in dependencies if line and not line.startswith("#")] == project["dependencies"]
     assert "requirements.txt" in package["files"]
     assert "src/prax/" in package["files"]

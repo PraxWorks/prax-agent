@@ -80,6 +80,7 @@ async def run_agent_loop(
     trace_ctx: TraceContext | None = None,
     # ── Other options ─────────────────────────────────────────────────────
     session_id: str | None = None,
+    save_trajectory: bool = True,
 ) -> str:
     """Run the agent loop.
 
@@ -93,6 +94,7 @@ async def run_agent_loop(
              Pass your own bus to observe events from the outside.
         on_text / on_tool_call / on_tool_result / on_complete / on_event:
              Legacy callbacks — still work, bridged onto *bus* internally.
+        save_trajectory: Disable for isolated runs which must not persist messages.
 
     Returns:
         Final assistant text response.
@@ -146,7 +148,8 @@ async def run_agent_loop(
     messages: list[dict[str, Any]] = message_history if message_history is not None else []
     messages.append({"role": "user", "content": user_message})
     # 注册 Trajectory 保存 handler（messages 已定义）
-    _register_trajectory_handler(bus, messages, session_id)
+    if save_trajectory:
+        _register_trajectory_handler(bus, messages, session_id)
 
     tool_loop_counts: dict[str, int] = {}
     had_tool_errors = False

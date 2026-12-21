@@ -7,6 +7,8 @@ const pkgDir = resolve(__dirname, "..");
 const srcDir = resolve(pkgDir, "src");
 const probe = `
 import sys
+if sys.path and sys.path[0] == "":
+    sys.path.pop(0)
 if sys.version_info < (3, 10):
     sys.exit(1)
 from importlib.util import find_spec
@@ -26,7 +28,8 @@ function findPython() {
   }
   if (missingDeps) {
     console.error("Activate a Python 3.10+ virtual environment and install the Prax dependencies:");
-    console.error(`  ${missingDeps} -m pip install -r "${resolve(pkgDir, "requirements.txt")}"`);
+    const extra = process.argv[2] === "work" ? ' "pytest>=9.0"' : "";
+    console.error(`  ${missingDeps} -m pip install -r "${resolve(pkgDir, "requirements.txt")}"${extra}`);
   } else {
     console.error("Prax requires Python 3.10+ on PATH. See https://www.python.org/downloads/");
   }

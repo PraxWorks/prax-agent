@@ -925,6 +925,20 @@ async def _run(
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["work"]:
+        from .commands.work import main as work_main
+        raise SystemExit(work_main(sys.argv[2:]))
+
+    if len(sys.argv) >= 2 and sys.argv[1] in {"deliver", "score", "brief", "schedule"}:
+        from importlib import import_module
+        command = "cli" if sys.argv[1] == "deliver" else sys.argv[1]
+        entrypoint = import_module(f".delivery.{command}", __package__)
+        raise SystemExit(entrypoint.main(sys.argv[2:]))
+
+    if len(sys.argv) >= 2 and sys.argv[1] in {"investigate", "evaluate"}:
+        from .investigation.cli import main as investigation_main
+        raise SystemExit(investigation_main(sys.argv[1:]))
+
     # Contract-backed Shift actions bypass legacy global argument parsing.
     if len(sys.argv) >= 3 and sys.argv[1] == "shift" and sys.argv[2] in {
         "plan", "run", "resume", "status", "pause", "--task", "--help", "-h",
@@ -945,9 +959,14 @@ def main() -> None:
 
     if len(sys.argv) >= 2 and sys.argv[1] in ("--help", "help", "-h"):
         print("Usage: prax [command] [options]")
+        print('       prax work [--root PATH] [--check | "request"]')
         print("       prax prompt \"read login.py and refactor auth\"")
         print("       prax shift \"fix the bug\" --verify \"pytest -q\"")
         print("       prax harness plan|run --task .prax/task.json")
+        print('       prax investigate "Check this feature" --root PATH --codex')
+        print("       prax evaluate --codex | --compare OLD.json NEW.json")
+        print('       prax deliver "Fix the failing behavior" --root PATH --output RUN --allow-tests --codex')
+        print("       prax score | brief | schedule --help")
         print("       prax repl --session-id session_xxxxx")
         print("       prax status --session-id session_xxxxx")
         print("       prax cron list | add | remove | run | install | uninstall")
@@ -958,9 +977,14 @@ def main() -> None:
 
     if len(sys.argv) < 2:
         print("Usage: prax [command] [options]")
+        print('       prax work [--root PATH] [--check | "request"]')
         print("       prax prompt \"read login.py and refactor auth\"")
         print("       prax shift \"fix the bug\" --verify \"pytest -q\"")
         print("       prax harness plan|run --task .prax/task.json")
+        print('       prax investigate "Check this feature" --root PATH --codex')
+        print("       prax evaluate --codex | --compare OLD.json NEW.json")
+        print('       prax deliver "Fix the failing behavior" --root PATH --output RUN --allow-tests --codex')
+        print("       prax score | brief | schedule --help")
         print("       prax repl --session-id session_xxxxx")
         print("       prax status --session-id session_xxxxx")
         print("       prax cron list | add | remove | run | install | uninstall")

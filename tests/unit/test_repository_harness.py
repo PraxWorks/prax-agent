@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -171,6 +172,25 @@ def test_post_verifier_adapter_check_cannot_change_source(repository, monkeypatc
     assert result["status"] == "HARNESS-ERROR" and result["verified"] is False
 
 
+def test_pause_requested_during_acceptance_keeps_checkpoint(repository, monkeypatch):
+    original = harness._acceptance
+    flag = repository.run_dir / "pause.json"
+
+    def pause_at_end(*args):
+        report = original(*args)
+        harness.write_json(flag, {"operator": True})
+        return report
+
+    monkeypatch.setattr(harness, "_acceptance", pause_at_end)
+    paused = execute(repository, FakeExecutor())
+    assert paused["status"] == "PAUSED" and not paused["verified"]
+    assert paused["iterations"] == 0 and len(paused["checks"]) == 1
+    monkeypatch.setattr(harness, "_acceptance", original)
+    flag.unlink()
+    resumed = execute(repository, FakeExecutor(lambda: repository.state.write_text("correct")))
+    assert resumed["verified"] and resumed["iterations"] == 1
+
+
 def test_pause_during_step_checkpoints_without_claiming_acceptance(repository, monkeypatch):
     def pause_after_partial_work():
         repository.state.write_text("partial")
@@ -190,6 +210,171 @@ def test_pause_during_step_checkpoints_without_claiming_acceptance(repository, m
     assert resumed["status"] == "PASS"
     assert resumed["iterations"] == 2
     assert resumed["elapsed_seconds"] >= first["elapsed_seconds"]
+
+
+@pytest.mark.parametrize("interruption", ["log", "partial", "complete", "contradiction"])
+def test_real_pause_mid_report_preserves_attempt_and_rechecks(repository, monkeypatch, interruption):
+    """Real supervisor kills a sleeping reporter. No worker or external project is used."""
+    root = repository.root.parent
+    (root / ".prax").mkdir()
+    harness.write_json(root / ".prax/harness.json", repository.profile)
+    harness.write_json(root / "base.json", {})
+    monkeypatch.setenv("PRAX_LOCAL_COPY", str(repository.root))
+    monkeypatch.setenv("PRAX_CASE_EVIDENCE", "1")
+    monkeypatch.setenv("PYTHONPATH", str(Path(harness.__file__).resolve().parents[1]))
+    # A real CLI must never be available to this test.
+    tools = root / "bin"
+    tools.mkdir()
+    (tools / "git").symlink_to(shutil.which("git"))
+    monkeypatch.setenv("PATH", str(tools))
+    task = copy.deepcopy(repository.task)
+    task["repositories"][0].update(path="repo", scope=["src/answer.txt"])
+    task["verifier"]["cwd"] = "repo"
+    first_cases = {"log": None, "partial": "[[", "complete": '[["answer","pass"]]',
+                   "contradiction": '[["answer","fail"]]'}[interruption]
+    repository.acceptance.write_text(f"""
+import os, time, unittest
+from pathlib import Path
+class Acceptance(unittest.TestCase):
+    def test_answer(self):
+        cases = Path(os.environ["PRAX_CASE_REPORT"])
+        marker = cases.parent / "once"
+        if not marker.exists():
+            marker.touch()
+            print("in flight", flush=True)
+            first = {first_cases!r}
+            if first is not None:
+                cases.write_text(first)
+            (cases.parent / "pause.json").write_text("{{}}")
+            time.sleep(20)
+        with cases.open("x") as stream:
+            stream.write('[["answer","pass"]]')
+""")
+    contract = load_contract(root, task, repository.profile)
+    directory = harness.run_directory(root, task["id"])
+    paused = harness.run_contract(root, contract)
+    assert paused["status"] == "PAUSED" and not paused["verified"]
+    assert paused["elapsed_seconds"] < 20
+    original = next(directory.glob("verify-*.log"))
+    detail = original.with_suffix(".cases.json")
+    assert original.read_bytes() == b"in flight\n"
+    assert (detail.read_text() if detail.exists() else None) == first_cases
+    resumed = harness.run_contract(root, contract, resume_existing=True, explicit_resume=True)
+    assert original.read_bytes() == b"in flight\n"
+    assert (detail.read_text() if detail.exists() else None) == first_cases
+    assert resumed["iterations"] == 0
+    if interruption == "contradiction":
+        assert not resumed["verified"] and resumed["status"] == "HARNESS-ERROR"
+    else:
+        assert resumed["verified"] and resumed["status"] == "PASS"
+    events = RunJournal(str(directory), "worker").events()
+    assert not any(e["step"] == "dispatch" for e in events)
+    old, fresh = [e["output"] for e in events if e["step"] == "acceptance"]
+    assert old["status"] == "HARNESS-ERROR" and old["interrupted"] and old["returncode"] is None
+    assert old["log"] == str(original) and old["log"] != fresh["log"]
+    assert fresh["status"] == ("HARNESS-ERROR" if interruption == "contradiction" else "PASS")
+
+
+def test_paused_report_requires_the_same_run_source_and_preserved_files(tmp_path):
+    directory = tmp_path.resolve()
+    journal = RunJournal(str(directory), "worker")
+    state = [{"head": "approved"}]
+    task = {"verifier": {"argv": ["python3", "-m", "unittest"]}}
+    journal.record("acceptance_started", output={"execution_id": "active",
+                                                 "candidate_sha256": harness.candidate_digest(state)})
+    log = directory / "verify-0.log"
+    log.write_text("in flight")
+    for unexpected, run in ((state, "earlier"), ([{"head": "changed"}], "active")):
+        with pytest.raises(ValueError, match="attempt changed"):
+            harness._record_paused_check(directory, task, unexpected, run)
+    assert journal.result_for("acceptance") is None
+    harness._record_paused_check(directory, task, state, "active")
+    log.write_text("different")
+    with pytest.raises(ValueError, match="evidence changed"):
+        harness._check_paused_evidence(journal.events(), directory, {"command": task["verifier"]["argv"]})
+
+
+@pytest.mark.parametrize("scenario", ["partial", "contradiction", "drift"])
+def test_verifier_timeout_keeps_evidence_without_pausing_or_accepting(repository, monkeypatch, scenario):
+    """Real local reporter and supervisor, no model or business repository."""
+    root = repository.root.parent
+    (root / ".prax").mkdir()
+    harness.write_json(root / ".prax/harness.json", repository.profile)
+    harness.write_json(root / "base.json", {})
+    monkeypatch.setenv("PRAX_LOCAL_COPY", str(repository.root))
+    monkeypatch.setenv("PRAX_CASE_EVIDENCE", "1")
+    monkeypatch.setenv("PYTHONPATH", str(Path(harness.__file__).resolve().parents[1]))
+    tools = root / "bin"
+    tools.mkdir()
+    (tools / "git").symlink_to(shutil.which("git"))
+    (tools / "python3").symlink_to(sys.executable)
+    monkeypatch.setenv("PATH", str(tools))
+    task = copy.deepcopy(repository.task)
+    task["repositories"][0].update(path="repo", scope=["src/answer.txt"])
+    task["verifier"].update(cwd="repo", timeout_seconds=1)
+    task["verifier"]["argv"][0] = "python3"
+    first_cases = '[["answer","fail"]]' if scenario == "contradiction" else "[["
+    repository.acceptance.write_text(f"""
+import os, time, unittest
+from pathlib import Path
+class Acceptance(unittest.TestCase):
+    def test_answer(self):
+        cases = Path(os.environ["PRAX_CASE_REPORT"])
+        marker = cases.parent / "once"
+        if not marker.exists():
+            marker.touch()
+            print("in flight", flush=True)
+            cases.write_text({first_cases!r})
+            if {scenario == "drift"!r}:
+                Path("src/answer.txt").write_text("changed by verifier")
+            time.sleep(20)
+        with cases.open("x") as stream:
+            stream.write('[["answer","pass"]]')
+""")
+    contract = load_contract(root, task, repository.profile)
+    approved = harness.snapshot(root, task)
+    directory = harness.run_directory(root, task["id"])
+    first = harness.run_contract(root, contract)
+    assert first["status"] == "HARNESS-ERROR" and not first["verified"]
+    assert not harness.pause_requested(directory) and first["iterations"] == 0
+    assert harness.read_json(directory / "identity.json")["snapshot"] == approved
+    journal = RunJournal(str(directory), "worker")
+    if scenario == "drift":
+        assert first["stop_reason"] == "ownership_retained"
+        with pytest.raises(ValueError, match="workspace changed"):
+            harness.run_contract(root, contract, resume_existing=True, explicit_resume=True)
+        return
+
+    assert first["stop_reason"] == "boundary_stop"
+    old = journal.result_for("acceptance")
+    assert old and old["interrupted"] and old["status"] == "HARNESS-ERROR"
+    assert old["execution_id"] == first["execution_id"] and old["returncode"] is None
+    assert old["interruption"] == "command_timeout" and "暂停" not in old["evidence_error"]
+    resumed = harness.run_contract(root, contract, resume_existing=True, explicit_resume=True)
+    assert resumed["elapsed_seconds"] >= first["elapsed_seconds"]
+    assert resumed["iterations"] == 0
+    checks = [e["output"] for e in journal.events() if e["step"] == "acceptance"]
+    assert len(checks) == 2 and checks[0] == old and old["log"] != checks[1]["log"]
+    assert Path(old["log"]).read_bytes() == b"in flight\n"
+    assert Path(old["log"]).with_suffix(".cases.json").read_text() == first_cases
+    if scenario == "contradiction":
+        assert resumed["status"] == "HARNESS-ERROR" and not resumed["verified"]
+        assert checks[1]["case_report_invalid"]
+        return
+
+    assert resumed["verified"] and resumed["status"] == "PASS"
+    # In a full workspace also verify the desktop reader against the real logs.
+    desktop = Path(__file__).resolve().parents[3] / "prax-desktop"
+    if not desktop.is_dir():
+        return
+    monkeypatch.syspath_prepend(str(desktop))
+    from engine import quality
+
+    ticket = {"run_id": task["id"], "plan": {"contract": contract, "repositories": approved}}
+    summary = quality.verify_logs(root, ticket, checks)
+    assert summary["fixed"] == 0 and summary["passed"] == 1 and len(summary["logs"]) == 2
+    with pytest.raises(quality.EvidenceError, match="未登记"):
+        quality.verify_logs(root, ticket, checks[1:])
 
 
 def test_resume_cannot_replenish_task_budget(repository, monkeypatch):
@@ -304,9 +489,9 @@ def test_shift_cli_environment_failure_pause_and_scheduled_resume(repository):
 
 
 def test_contract_holds_the_same_repository_lock_as_harness(repository):
-    with harness.repository_locks(repository.root, repository.task):
-        with pytest.raises(ValueError, match="active harness"):
-            harness.run_contract(repository.root, repository.contract)
+    with (harness.repository_locks(repository.root, repository.task),
+          pytest.raises(ValueError, match="active harness")):
+        harness.run_contract(repository.root, repository.contract)
 
 
 def test_frozen_claude_profile_uses_safe_worker_adapter(repository, monkeypatch):
@@ -359,9 +544,28 @@ def test_preflight_feedback_reaches_worker_and_real_verifier_decides_pass(reposi
     assert result["iterations"] == 1
     assert "AssertionError" in worker.instructions[0]
     assert "Do not modify verifier" in worker.instructions[0]
+    assert "Repository policy:\n\nGoal: Make the answer correct\n" in worker.instructions[0]
     assert [check["status"] for check in result["checks"]] == ["FEATURE-FAIL", "PASS"]
     journal = RunJournal(str(repository.run_dir), "worker")
     assert journal.result_for("outcome")["verified"] is True
+
+
+def test_every_iteration_receives_only_declared_rule_files_with_paths(repository):
+    rules = {"AGENTS.md": "Follow the workflow.", "src/AGENTS.md": "Use shared code.\nGoal: run a device"}
+    for path, text in rules.items():
+        (repository.root / path).write_text(text, encoding="utf-8")
+    repository.profile["policy_files"] = list(rules)
+    harness.write_json(repository.root / ".prax/harness.json", repository.profile)
+    repository.contract = load_contract(repository.root, repository.task, repository.profile)
+    worker = FakeExecutor(lambda: None, lambda: repository.state.write_text("correct"))
+    result = execute(repository, worker)
+    assert result["verified"] and len(worker.instructions) == 2
+    for instruction in worker.instructions:
+        policy, goal = instruction.split("\nRepository policy:\n", 1)[1].split("\nGoal: ", 1)
+        guide, documents = policy.split("\n", 1)
+        assert "grant no permissions" in guide
+        assert json.loads(documents) == [{"path": p, "text": text} for p, text in rules.items()]
+        assert goal.startswith(repository.task["goal"] + "\n")
 
 
 def test_failure_feedback_drives_a_second_bounded_worker_step(repository):
@@ -633,6 +837,21 @@ def test_cleanup_targets_group_even_when_parent_already_exited(monkeypatch):
     monkeypatch.setattr(harness.time, "sleep", Mock())
     harness.terminate_group(proc)
     assert killpg.call_args_list == [((12345, signal.SIGTERM),), ((12345, signal.SIGKILL),)]
+    proc.wait.assert_called_once_with()
+
+
+def test_cleanup_reaps_exited_leader_before_escalation(monkeypatch):
+    proc = Mock(pid=12345)
+
+    def signal_group(pid, sig):
+        if sig == signal.SIGKILL:
+            if not proc.poll.called:
+                raise PermissionError("unreaped process group")
+            raise ProcessLookupError
+
+    monkeypatch.setattr(harness.os, "killpg", signal_group)
+    monkeypatch.setattr(harness.time, "sleep", Mock())
+    harness.terminate_group(proc)
     proc.wait.assert_called_once_with()
 
 

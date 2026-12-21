@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-beta.1] - 2026-12-21
+
+### Added
+
+- `prax work` brings the interactive project console and one-shot requests to the
+  Python and npm launchers. Check prerequisites with `prax work --check`.
+  Use a trusted checkout. Edits are made in place and remain after failed checks.
+- Independent offline verification on macOS retains prior tests, rechecks
+  goal-to-test links and records unresolved failures. Use `--result`, `--trace`
+  and `--findings` to inspect saved runs without starting a new task.
+- The npm pre-release uses the beta channel. Python package version 2.0.0b1
+  identifies the same beta. See [setup](docs/work.md).
+- `prax investigate` checks project facts through the native tool loop. `prax evaluate`
+  collects and compares investigation evidence.
+- `prax deliver` prepares bounded Python repairs on macOS. A failing baseline,
+  matching test selection, successful checks and a separate review are required
+  before the operator can approve a specific patch. Optional discovery checks a
+  documented public function even when the original tests pass.
+  Use `--fixture` for tracked data required by tests. Changes to those files
+  invalidate the reviewed snapshot.
+  External `--regression` checks protect previously working behavior. A failing
+  protection check blocks the original or rejects the proposed change.
+  Public examples also drive bounded integer and datetime checks. Disputed
+  return values can be reproduced before a second independent review.
+- `prax score` collects and grades repair experiments with held-out checks.
+  Comparisons retain ungraded attempts, improvements and regressions.
+- `prax brief` prepares a local Markdown draft. `prax schedule` records permission
+  for one or recurring weekly runs with a manual trigger.
+- Existing Shift, harness and agent entry points keep their original defaults.
+  Install the optional `delivery` extra for pytest. No global migration is required.
+
+### Known limitations
+
+- Offline verification has been tested on small Python projects on macOS.
+  Overlapping changes from an earlier run can require manual review even
+  when a later test run passes. Inspect `prax work --result` before continuing.
+- Some pytest subtest reports cannot be reconciled with the parent test
+  count. Review incomplete results separately.
+
 ## [1.0.0] - 2026-12-12
 
 ### Added

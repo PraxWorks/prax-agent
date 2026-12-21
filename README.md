@@ -1,194 +1,194 @@
-# Prax
+# Prax Agent
 
-**Turn agent capability into work you can verify.**
+**Ask your coding agent to prove the fix.**
 
-An open-source runtime for agent-driven work: explicit boundaries, reusable workflows, and evidence-backed handoffs.
+Prax Agent is an open-source harness for coding agents. Run `prax work` in a Git repository and describe your goal and permissions. Prax uses project history to plan the task, delegates implementation to Codex, then independently checks **which tests cover each requirement**. It can request another pass within budget or report what's still unresolved and why.
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Core principles](docs/CORE-PRINCIPLES.md)
+[简体中文](README.zh-CN.md) · [Workflow](#how-it-works) · [Quick start](#quick-start) · [Results](#evaluation) · [MIT](LICENSE)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](pyproject.toml)
+> **2.0 Beta is in active development. Version 1.0 is in maintenance.** You can still call models directly with `prax prompt` and `prax repl`. Prax Shift, one-shot verification, scheduling, notifications, skills, custom agents, MCP tools, memory, and writing workflows are also available in 2.0.
+>
+> [1.0 docs](docs/v1/README.md) · [1.0 中文文档](docs/v1/README.zh-CN.md) · [Model setup](docs/v1/getting-started.md)
 
-## What is Prax?
+## How it works
 
-Prax helps you move from asking an agent to do something to running a workflow with a defined scope, a stopping condition, and a result you can inspect.
+This is the `prax work` flow when you authorize code changes and offline tests.
 
-Use its native agent from the terminal, bring its workflows into Claude Code or Codex, or delegate a bounded repository task to a coding worker. Skills, tools, memory components, and content workflows extend the product beyond code repair.
+```mermaid
+flowchart LR
+    A[User goal and authorization] --> B[Prax gathers context and plans]
+    B --> C[Codex executes and self-tests]
+    C --> D[Prax independent review and isolated tests]
+    D -->|Goal backed by evidence| E[Deliver changes and acceptance results]
+    D -->|Repairable within scope| C
+    D -->|Insufficient evidence, conflict or budget exhausted| F[Preserve the scene and report]
+```
 
-**Prax Shift is the continuous-work mode—not the whole product.** Keeping an agent busy is not the goal. Knowing what it may do, when it must stop, and what actually happened is.
+**What makes the review independent?** Planning, execution, and review have separate contexts, even when they use the same model. The reviewer sees the goal and current code without the executor's self-assessment. Prax runs selected tests in an isolated copy and checks their assertions and results. If it detects that no tests ran or all were skipped, it cannot accept the run.
 
-## What you can do
+**What happens when a check fails?** When a baseline snapshot is available, Prax can run the same case before and after the change. It can retry failures attributable to the patch within scope and budget. It reports pre-existing failures, unclear ownership, and missing evidence separately so you can decide what to do next.
 
-| Need | Prax capability | What you get |
-|---|---|---|
-| Work interactively | Native CLI / REPL with model providers, tools, and sessions | Code analysis, edits, commands, and reusable conversation context |
-| Hand off a coding task | Repository harness and Prax Shift with Claude or Codex workers | A frozen task, bounded repair attempts, independent acceptance, and a saved handoff |
-| Test without repairing | One-shot `verification` with a repository bridge | One test invocation, per-case accounting, and validated report artifacts; no coding worker |
-| Reuse team workflows | Skills, custom agents, MCP tools, and host integration assets | Project-specific procedures and service connections you configure |
-| Produce knowledge and content | Research, knowledge-compilation, article, and engineering recipes | Drafts, source records, review checklists, and quality reports |
-| Continue work later | Persistent task state, explicit scheduling, and notifications | Bounded continuation of a known task—not an unlimited autonomous backlog |
+<details>
+<summary><strong>Models, permissions, and recovery</strong></summary>
 
-These are distinct execution paths. A native prompt or a skill does **not** automatically gain the repository harness's contracts and guards.
+- **Models and history.** `prax work` currently uses Codex for execution. Set `PRAX_PLANNER_MODEL` and `PRAX_REVIEW_MODEL` to select planning and review models separately. Prax can search accessible local records from Prax, Codex, Claude Code, Gemini CLI, and some CodeBuddy projects, then check them against current code. [Session handoff](docs/conversation-handoff.md) depends on readable records. Prax cannot access a model's private memory.
+- **Projects and network.** Previous sessions grant no new permissions. Other projects are read-only and consulted only on explicit request. `--allow-network` affects the executor's access to the network for project work. The model still needs a connection.
+- **Test isolation.** Offline verification uses a macOS sandbox with a separate working copy, home directory, and temporary directory. It blocks network access and writes to the original project. If the sandbox is unavailable, verification stops. This isolation covers the verification step only. Use trusted projects.
+- **Time and recovery.** For offline repairs with independent verification, `PRAX_TASK_SECONDS=600` sets a shared budget across the task, repairs, and resumes. The range is 1–1800 seconds, default 1800. For other tasks this setting applies only to planning. With a valid checkpoint, `prax work --resume <run-id>` rechecks permissions, the working tree, and time left before continuing.
+- **Platforms and privacy.** We verified small Python projects on macOS. Maven projects also need Java, Maven, and cached dependencies. Equivalent offline verification on Linux and Windows remains unverified. Records under `~/.local/share/prax/work/<project-id>/.prax/runs/` can contain code and business data. Redact them before sharing.
 
-## The idea behind it
+The [core principles](docs/CORE-PRINCIPLES.md) describe three layers. The Environment Runtime manages repositories and processes. The Adaptive Autonomy Controller decides when to continue or ask for human input. The Evidence Plane retains test results and delivery records. See also the [repository harness](docs/repository-harness.md) and [design for long-running tasks](docs/7x24-harness-architecture-evolution.md).
 
-> **Prax = Environment Runtime + Adaptive Autonomy Controller + Evidence Plane**
-
-| Layer | Question | Current repository-task implementation |
-|---|---|---|
-| **Environment Runtime** | Where does the agent work? | Repository identity, task and policy snapshots, adapter hooks, cooperative locks, and process supervision |
-| **Adaptive Autonomy Controller** | When can it continue, and when must it stop? | Explicit scope, cumulative budgets, failure classification, pause, and guarded resume |
-| **Evidence Plane** | What supports the result? | Independent verifier output, structured reports, artifact digests, journals, and saved results |
-
-**HITL at decisions. AFK in execution. Evidence at every boundary.**
-
-Humans define intent, authority, and acceptance. Agents execute within those limits. Blockers return to a human instead of silently expanding the task. Today this is rule-based control, not a learned risk policy or a universal approval system. The formula is an architectural direction, not three separately deployable products. See [core principles](docs/CORE-PRINCIPLES.md).
+</details>
 
 ## Quick start
 
-This README describes the source on `main`. A published package can lag behind it; use a source checkout when trying the capabilities documented here.
+Use **macOS, Git, Python 3.10+, and a signed-in Codex CLI**. We tested this example with Python 3.12 and pytest 9. Run `codex login` if needed. The default setup uses your existing sign-in and requires no separate Prax API key. The Beta CLI currently displays most prompts and reports in Chinese.
 
-### Install the runtime
+### 1. Install from the 2.0 Beta source tree
 
-Use Python 3.10+ on macOS or Linux. Node.js is not required for this Python installation; a chosen coding host or project test tool may require its own dependencies.
-
-```bash
-git clone https://github.com/ChanningLua/prax-agent.git
-cd prax-agent
-python3 -m venv .venv
-.venv/bin/python -m pip install -e .
-.venv/bin/prax --version
-.venv/bin/prax shift --help
-```
-
-The last two commands check the CLI without a model request, test run, worker, or scheduler. They do not prove a project is ready for execution.
-
-### Install the npm launcher
-
-On macOS or Linux with Node.js and Python 3.10+, run the following in a fresh directory.
-The launcher ships the Prax code. Activate the Python environment whenever you use it.
+Check that your source tree includes `src/prax/commands/work.py` before running these commands at its root. Version 1.0 lacks this entry point. If you have a wheel or npm archive, follow the [package instructions](docs/work.md#安装).
 
 ```bash
-npm install -g praxagent@1.0.0
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r "$(npm root -g)/praxagent/requirements.txt"
+python3 -m venv .venv-prax
+source .venv-prax/bin/activate
+python -m pip install '.[delivery]'
 prax --version
-prax shift --help
 ```
 
-For Linux system cron, use the source installation above. The generated crontab uses Python directly, outside the npm launcher. Scheduled Shift jobs need a task file. See the [Shift guide](docs/prax-shift-spec.md) for limits and migration.
+Expect `prax 2.0.0-beta.1`. Keep this environment active and install your project's test dependencies into it. Offline verification cannot download missing packages.
 
-### Choose your entry point
+### 2. Give Prax a task
 
-- **Use Prax as an agent:** configure a model endpoint and credentials, then use `prax prompt` or `prax repl`. See [native setup](docs/getting-started.md#native-runtime).
-- **Use it inside Codex:** install into the target repository's `.prax/venv`, then run the project-scoped installer and doctor. See [project setup](docs/getting-started.md#codex-project-setup).
-- **Use Claude as a worker:** select `worker: "claude"` in the repository profile. Host skill installation is optional for CLI task execution. See [repository harness](docs/repository-harness.md).
-- **Connect an existing E2E system:** implement the project evidence bridge described in [one-shot verification](docs/verification-tasks.md).
+Choose either path below. Model requests use your account quota and may include relevant code and history. Use trusted projects and keep credentials and personal data out of the task.
 
-Do not replace an existing project profile, task, environment, or adapter with a sample. Start with a small task and an acceptance check that already works locally.
+**Review your project in read-only mode**
 
-### Codex project integration
-
-With Prax already installed in the **target repository's** `.prax/venv`, run from that repository:
+Enter the root of a Git project with at least one commit. First run `--check` to inspect your repository, sign-in, model settings, and test tools without calling a model or running project code. Once you've checked the environment, start a read-only session.
 
 ```bash
-.prax/venv/bin/prax install --target codex --local --dry-run --json
-.prax/venv/bin/prax install --target codex --local --json
-.prax/venv/bin/prax doctor --target codex --json
+prax work --check
+prax work --read-only
 ```
 
-Prax manages `.codex/skills/prax-shift/SKILL.md` and `.prax/codex-install.json`. It does not write `.agents/skills`, user plugin configuration, or marketplaces. It checks native skill discovery instead of treating copied files as success.
+If Prax can't detect a Python or Maven test environment, the check will flag independent verification as unavailable. You can still use read-only analysis. At `Prax ›`, paste this request as a single line.
 
-The current isolated discovery probe is **macOS-only** and depends on the installed Codex CLI. Missing support fails closed; it does not fall back to a global plugin. A successful doctor does not prove that an already-open task loaded the skill. Start a new project task and select its project-scoped `prax-shift` skill.
+> Review the latest commit without changing any files. What changed for users, which existing tests cover that behavior, and what's still untested?
 
-The [official Codex skill directory](https://learn.chatgpt.com/docs/build-skills) is `.agents/skills`; Prax currently uses a separately probed `.codex/skills` compatibility path. This is not a guarantee for every host version. Details and maintenance limits are in [project installation and diagnosis](docs/codex-project-install.md).
+Prax shows its plan, the files it inspects, and command results. When the status prompt appears, enter `进度` for the current step. Enter `exit` after the task to return to your shell.
 
-### Claude Code integration
+**Ask Prax to fix and independently verify a bug**
 
-Prax also ships Claude skills, commands, agents, rules, hooks, and MCP configuration. The existing `prax install --target claude` installer is **user-scoped** and can change `~/.claude`; it is not equivalent to Codex `--local`. Review [setup and side effects](docs/getting-started.md#claude-integration) before using it.
+With permission, a standard `prax work` session edits your working tree directly. Changes remain after an interruption or failed verification. To review and approve a patch before applying it, use [`prax deliver`](docs/delivery.md).
 
-## Hand off work with Prax Shift
+<details>
+<summary><strong>Try it in a disposable repository · Why do 13 bottles fit in one crate?</strong></summary>
 
-A handoff can start in ordinary language:
-
-> Use Prax Shift to fix the empty-input parser bug. Limit changes to the parser, keep the tests frozen, and use the existing regression test as acceptance. Stop after three worker attempts or ten minutes. Do not commit or publish. Show me the plan first.
-
-The skill helps turn that request into two reviewable files:
-
-- `.prax/harness.json`: worker, policy files, and optional repository adapter.
-- `.prax/task.json`: task ID, goal, actual repositories and branches, editable scope, verifier, and total budget.
-
-Once those files describe the real project, use the checked project environment below. If you only installed the source runtime, substitute its absolute CLI path; do not use an unrelated global `prax`.
+Return to the Prax Agent source root with your virtual environment active. Run these commands in Bash or Zsh to copy the [packing example](examples/investigation/order.py) to a temporary directory, switch into it, and create a local commit there.
 
 ```bash
-.prax/venv/bin/prax shift plan --task .prax/task.json
+demo="$(mktemp -d)" &&
+cd examples/investigation &&
+cp RULES.md order.py packing.py \
+    test_packing.py "$demo/" &&
+cd "$demo" &&
+git init -q --template= &&
+git add RULES.md order.py \
+    packing.py test_packing.py &&
+git -c user.name=Demo \
+    -c user.email=demo@example.invalid \
+    -c commit.gpgsign=false \
+    commit -qm "Packing example"
 ```
 
-`plan` validates the contract and source identity. It starts **neither tests nor a worker**. After approving that specific coding task, use these commands as needed—not as one sequence:
+Run the existing test and the sample order.
 
 ```bash
-.prax/venv/bin/prax shift run --task .prax/task.json
-.prax/venv/bin/prax shift status --run-id <task-id>
-.prax/venv/bin/prax shift pause --run-id <task-id>
-.prax/venv/bin/prax shift resume --run-id <task-id>
+python -B -m pytest -q \
+    -p no:cacheprovider
+python -B order.py
 ```
 
-For `code-check`, acceptance runs first. If it already passes, no worker is needed. Otherwise, a feature failure can drive a bounded repair loop; an environment or identity failure stops it. Resuming requires matching guarded state and keeps the original cumulative budget. Pause is not rollback.
+The test passes, yet `order.py` reports one crate for both 12 and 13 bottles. The [packing rules](examples/investigation/RULES.md) say a crate holds at most 12 bottles and a partial crate counts as a full one. Start Prax in this temporary repository.
 
-Results live under `.prax/harness-runs/<task-id>/`. A `PASS` with `verified=true` supports the declared acceptance—not deployment, complete business coverage, or every platform. Reading `status` does not re-run acceptance.
+```bash
+prax work --check && prax work
+```
 
-Scheduling is optional and explicit. Scheduled Shift continues the same task; it does not invent tomorrow's work, refill its budget, or clear an operator pause. See the [closed-loop guide](docs/recipes/shift-closed-loop.md).
+At `Prax ›`, paste the request as a single line.
 
-## Run tests without changing code
+> The order for 13 bottles shows one crate. RULES.md says it should take two. Reproduce and fix this. Preserve zero and full-crate behavior. Edit only packing.py and test_packing.py. Keep the existing test and add regression coverage. You may run offline tests, verify independently, and retry within scope. Don't commit or push.
 
-Use `kind: "verification"` when the request is “run these tests once,” not “keep repairing until green.”
+When the task ends, enter `exit` and rerun the order and tests in the temporary directory. Expect one crate for 12 bottles and two for 13. The final command checks five quantities and produces no output on success.
 
-**Prax owns the run and the evidence contract. Your test system owns test execution.**
+```bash
+python -B order.py
+python -B -m pytest -q \
+    -p no:cacheprovider
+python -B - <<'PY'
+from packing import crates
+counts = [0, 1, 12, 13, 24]
+expected = [0, 1, 1, 2, 2]
+actual = list(map(crates, counts))
+assert actual == expected, actual
+PY
+```
 
-The repository bridge selects the existing public entry point, enforces current platform authorization, and validates the test system's own evidence. Prax checks the report's run identity, exit/status agreement, and artifact paths and hashes.
+</details>
 
-- Report `passed`, `failed`, `blocked`, and `not-executed` separately.
-- Preserve a concrete blocker instead of turning missing execution into a test failure.
-- Keep coverage `unknown`; current execution accounting is not a complete feature-coverage inventory.
-- Stop after one invocation: no coding worker, automatic retry, resume, or recurring verification job.
+### 3. Inspect the result
 
-A zero exit code or a JSON-shaped stdout message is not enough. Integration is project-specific; installing Prax alone does not connect an arbitrary E2E system. See the [verification contract](docs/verification-tasks.md).
+In the project where you ran Prax, inspect the latest result, execution trace, outstanding findings, and working tree. These commands make no new model requests.
 
-## Extend the workflows
+```bash
+prax work --result
+prax work --trace
+prax work --findings
+git status --short
+git diff
+```
 
-Prax retains a native agent path alongside its repository control layer:
+Use `git status --short` to spot untracked files whose contents `git diff` omits.
 
-- **Skills and agents:** bundled and project-local instructions for reusable procedures, with skill discovery and on-demand content access. These guide behavior, not enforce a security boundary.
-- **Tools and MCP:** connect local tools and configured services. Credentials and write authority remain explicit integration concerns.
-- **Models and sessions:** configurable providers, model routing, and saved conversation state. Native API configuration is separate from Claude/Codex worker authentication.
-- **Memory components:** local and SQLite backends, correction records, and experience storage exist; wiring varies by entry point. Do not assume every prompt uses every backend or that a stored inference is verified knowledge.
-- **Content workflows:** [article batches](docs/recipes/article-batch.md), [source-grounded drafts](docs/recipes/hotspot-article.md), [release notes](docs/recipes/release-notes.md), [documentation audits](docs/recipes/docs-audit.md), and [support digests](docs/recipes/support-digest.md). External tools are optional dependencies, and quality checks do not independently prove every fact or authorize publication.
+**After an interactive session, read the report from `prax work --result`.** A zero exit code from `exit` means the session closed normally. A zero exit code from a query means it found the record. When you run a repair with `prax work "your request"` or resume it with `--resume`, exit code `3` means Prax could not fully verify delivery.
 
-## Boundaries worth knowing
+## Evaluation
 
-- **Prax is not an OS sandbox.** Repository guards detect drift at boundaries; they cannot prevent every side effect or roll changes back. Tests and adapters are trusted executable inputs.
-- **Host permissions differ.** Codex workers default to `workspace-write`; Claude workers use `dontAsk`. Those are not equivalent isolation mechanisms.
-- **Verification is only as strong as its verifier.** Recognized empty/skipped test runs are rejected, but arbitrary scripts still require trustworthy acceptance logic.
-- **Durable state is not automatic recovery from everything.** Hard interruption, detached processes, source drift, or lost ownership can require inspection and a new authorized task.
-- **Long-running does not mean unlimited.** No built-in promise of autonomous daily task creation, universal approval integration, automatic production release, or a global kill switch.
-- **History is not a current benchmark.** The [benchmark notes](docs/BENCHMARKS.md) describe a narrow historical experiment, not a universal ranking or an end-to-end validation of this version.
+**Why would Prax ask for review when the patch passed every hidden check?**
 
-Legacy `shift "goal" --verify ...` and `--features` interfaces remain compatibility paths. They do not inherit all guarantees of `shift run --task`.
+In a `more-itertools` sliding-window repair, all 4 original tests and 3 hidden checks passed, yet 2 tests still failed in Prax's independent verification. After a follow-up request, all 226 retained checks passed on replay. Overlapping changes in the working tree made it unclear which edits belonged to the task, so Prax still returned `3`. The follow-up has its own record. The first result stands.
 
-## Documentation
+The two Beta batches below ran on December 21, 2026, with 600 seconds per task. The project defined the external checks in advance and ran them outside Prax. Full delivery required a normal finish within budget, confirmation by both Prax verification and its final report, and passing external checks.
 
-| Start here | Go deeper |
-|---|---|
-| [Getting started](docs/getting-started.md) | Runtime installation, native model configuration, and host setup |
-| [Core principles](docs/CORE-PRINCIPLES.md) | Product direction, HITL/AFK, and implemented boundaries |
-| [Repository harness](docs/repository-harness.md) | Contracts, adapters, checkpoints, result semantics, and trust model |
-| [Prax Shift](docs/prax-shift-spec.md) | Shared runtime, continuation, and scheduling limits |
-| [One-shot verification](docs/verification-tasks.md) | Existing-test-system integration and evidence protocol |
-| [Codex project integration](docs/codex-project-install.md) | Scope, discovery, file protection, and diagnostics |
+| Measure | Regression | New tasks |
+| --- | ---: | ---: |
+| Passed external checks | 18/20 | 19/20 |
+| Confirmed by Prax | 14/20 | 11/20 |
+| **Full delivery** | **13/20** | **11/20** |
+| Confirmed but failed external checks | 1/14 | 0/11 |
+| Timed out | 1/20 | 0/20 |
+| Median time | 295 s | 243 s |
 
-## Contributing
+The regression batch included 9 Python and 11 Java tasks. The new tasks replayed historical fixes from 5 open-source Python projects. Prax reported a concrete reproduction before editing on 18 of those 20 tasks. The tasks and criteria differ across batches, so these figures cannot establish a general success rate or a trend. These are summaries of archived local runs. Raw conversations remain private.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Prefer a small reproducible case, a focused test, and a clear statement of what the result does—and does not—prove. Improvements to host validation, portable isolation, memory integration, and repeatable evaluations are welcome.
+In a [`python-dotenv` repair replay](docs/assets/work-replay.svg), all 50 original tests missed a comment parsing bug. Four of the 10 new regression tests reproduced it on the old code. After the fix, all 71 tests passed, including 11 independent checks added by Prax.
 
-[MIT License](LICENSE).
+Current priorities include finding counterexamples earlier, tracking individual subtests, and distinguishing a resumed task's edits from other work. [Run your own comparison](docs/experiments.md) · [Earlier benchmarks and criteria](docs/BENCHMARKS.md)
+
+## Documentation and contributing
+
+- **2.0 Beta** · [Setup and first task](docs/work.md) · [Patch approval](docs/delivery.md) · [Read-only investigation](docs/investigation.md) · [Session handoff](docs/conversation-handoff.md) · [Changelog](CHANGELOG.md)
+- **1.0 maintenance** · [Original documentation](docs/v1/README.md) · [Prax Shift (Claude or Codex)](docs/prax-shift-spec.md) · [One-shot verification](docs/verification-tasks.md) · [Codex project setup](docs/codex-project-install.md) · [Scheduling](docs/schedule.md) · [Weekly briefs](docs/brief.md)
+
+<details>
+<summary><strong>1.0 skill example · How do you verify release notes?</strong></summary>
+
+The [release notes example](https://github.com/PraxWorks/prax-agent/tree/8d1ece5b2513759fc63922334f4dd0678c034156/examples/release-notes-demo) uses `prax prompt` with the `release-notes` skill. Of the 13 commits after `v0.1.0`, one only bumped the development version and should be omitted. Early runs exposed missing tool registration, attempts to edit files that didn't exist, and dropped issue references.
+
+The [acceptance script](https://github.com/PraxWorks/prax-agent/blob/8d1ece5b2513759fc63922334f4dd0678c034156/examples/release-notes-demo/assertions.sh) checks seven groups of conditions. It looks for exactly one `[0.2.0]` entry in `CHANGELOG.md`, a breaking-changes section first, omission of the version bump, all five issue references, and a nonempty announcement. The last two checks require that the `v0.2.0` tag be absent and that Git report changes only to `CHANGELOG.md` and `docs/releases/`, excluding `.prax/`.
+
+The checks inspect the final state. Run `replay.sh` in a disposable copy because it deletes and rebuilds its sibling `sandbox/` directory.
+
+</details>
+
+Reproducible issues and regression tests are welcome. Include the version, environment, expected behavior, and redacted actual result. See the [contributing guide](CONTRIBUTING.md).

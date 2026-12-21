@@ -17,7 +17,11 @@ import pytest
 
 
 def _make_fake_langgraph():
-    """Return a fake langgraph module hierarchy."""
+    """Return a fake langgraph module hierarchy.
+
+    StateGraph and END only exist after the optional import succeeds.
+    Patch both with create=True to simulate that import in a minimal install.
+    """
     lg = types.ModuleType("langgraph")
     lg_graph = types.ModuleType("langgraph.graph")
 
@@ -106,8 +110,8 @@ def test_create_langgraph_agent_returns_compiled_graph() -> None:
 
     with patch("prax.core.langgraph_adapter._LANGGRAPH_AVAILABLE", True):
         with patch.dict(sys.modules, {"langgraph": lg, "langgraph.graph": lg_graph}):
-            with patch("prax.core.langgraph_adapter.StateGraph", lg_graph.StateGraph):
-                with patch("prax.core.langgraph_adapter.END", lg_graph.END):
+            with patch("prax.core.langgraph_adapter.StateGraph", lg_graph.StateGraph, create=True):
+                with patch("prax.core.langgraph_adapter.END", lg_graph.END, create=True):
                     from prax.core.langgraph_adapter import create_langgraph_agent
 
                     mock_tool = MagicMock()
@@ -194,8 +198,8 @@ async def test_call_model_invokes_llm_client() -> None:
 
     with patch("prax.core.langgraph_adapter._LANGGRAPH_AVAILABLE", True):
         with patch.dict(sys.modules, {"langgraph": lg, "langgraph.graph": lg_graph}):
-            with patch("prax.core.langgraph_adapter.StateGraph", lg_graph.StateGraph):
-                with patch("prax.core.langgraph_adapter.END", lg_graph.END):
+            with patch("prax.core.langgraph_adapter.StateGraph", lg_graph.StateGraph, create=True):
+                with patch("prax.core.langgraph_adapter.END", lg_graph.END, create=True):
                     from prax.core.langgraph_adapter import create_langgraph_agent
 
                     mock_response = MagicMock()
@@ -237,8 +241,8 @@ async def test_execute_tools_unknown_tool_returns_error() -> None:
 
     with patch("prax.core.langgraph_adapter._LANGGRAPH_AVAILABLE", True):
         with patch.dict(sys.modules, {"langgraph": lg, "langgraph.graph": lg_graph}):
-            with patch("prax.core.langgraph_adapter.StateGraph", lg_graph.StateGraph):
-                with patch("prax.core.langgraph_adapter.END", lg_graph.END):
+            with patch("prax.core.langgraph_adapter.StateGraph", lg_graph.StateGraph, create=True):
+                with patch("prax.core.langgraph_adapter.END", lg_graph.END, create=True):
                     from prax.core.langgraph_adapter import create_langgraph_agent
 
                     mock_client = MagicMock()
@@ -280,8 +284,8 @@ async def test_execute_tools_no_tool_calls_sets_completed() -> None:
 
     with patch("prax.core.langgraph_adapter._LANGGRAPH_AVAILABLE", True):
         with patch.dict(sys.modules, {"langgraph": lg, "langgraph.graph": lg_graph}):
-            with patch("prax.core.langgraph_adapter.StateGraph", lg_graph.StateGraph):
-                with patch("prax.core.langgraph_adapter.END", lg_graph.END):
+            with patch("prax.core.langgraph_adapter.StateGraph", lg_graph.StateGraph, create=True):
+                with patch("prax.core.langgraph_adapter.END", lg_graph.END, create=True):
                     from prax.core.langgraph_adapter import create_langgraph_agent
 
                     mock_client = MagicMock()
