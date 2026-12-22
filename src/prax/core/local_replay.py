@@ -17,13 +17,18 @@ import subprocess
 import sys
 import tempfile
 import time
-import zipfile
 import xml.etree.ElementTree as ET
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import replay_sandbox
-from .orchestrator_loop import VERIFY_FEATURE_FAIL, VERIFY_HARNESS_ERROR, VERIFY_PASS, VerifyResult
+from .orchestrator_loop import (
+    VERIFY_FEATURE_FAIL,
+    VERIFY_HARNESS_ERROR,
+    VERIFY_PASS,
+    VerifyResult,
+)
 
 _EXCLUDED = {".git", ".codex", ".ai-local", ".prax", ".ssh", ".aws", ".venv",
              "node_modules", "__pycache__", "target", ".pytest_cache", ".gradle"}
@@ -40,9 +45,10 @@ _PHASE = {"dependency": "依赖解析", "compile": "编译", "import": "导入",
 class EvidenceError(Exception):
     """Only supply bounded public diagnostics here."""
 
-    def __init__(self, message, *, phase="report"):
+    def __init__(self, message, *, phase="report", partial=None):
         super().__init__(message)
         self.phase = phase
+        self.partial = partial
 
 
 def _file(path):
@@ -138,7 +144,9 @@ def suite(root: Path, files: list[str]) -> Suite:
         report = root / ".prax-junit.xml"
         # Pin the node ID base even when the selected folder has its own config.
         from .subtest_runner import PYTEST_ENTRY
-        cmd = [sys.executable, "-B", "-c", PYTEST_ENTRY, "-q", "-p", "no:cacheprovider",
+        # Auto/short tracebacks can omit the exception type after a
+        # unittest helper's multiline diff. Keep the runner's full frames.
+        cmd = [sys.executable, "-B", "-c", PYTEST_ENTRY, "-q", "--tb=long", "-p", "no:cacheprovider",
                "--rootdir=.", "--junitxml=" + str(report), "--", *files]
         return Suite(root, "pytest", cmd, (report,))
     targets = [_java_target(root, path) for path in files]
@@ -181,6 +189,15 @@ def _maven_stage(tail: bytes) -> str | None:
     if re.search(rb"(?m)^\[ERROR\] [^\n]*:maven-compiler-plugin:[\w.-]+:(?:compile|testCompile)\b", tail):
         return "compile"
     return None
+
+
+def _maven_detail(tail: bytes, phase: str) -> str:
+    # Only Maven coordinates or a compiler location, never error text or host paths.
+    pattern = (rb"^\[ERROR\]\s*dependency: ([\w.-]+:[\w.-]+:[\w.-]+:[\w.-]+(?:[:][\w.-]+)?)(?=\s|$)"
+               if phase == "dependency" else
+               rb"^\[ERROR\] [^\n]*/([\w$-]+\.java:\[\d+,\d+\])")
+    items = dict.fromkeys(re.findall(pattern, re.sub(rb"\x1b\[[0-9;]*m", b"", tail), re.MULTILINE))
+    return " · " + "、".join(s.decode("ascii") for s in list(items)[:4])[:280] if items else ""
 
 
 def _run(s: Suite, timeout: int) -> int:
@@ -236,15 +253,20 @@ def _wait(proc, deadline, runner):
     if not started:
         raise EvidenceError("系统离线沙箱启动失败，已阻止执行", phase="harness")
     if code and runner == "maven" and (phase := _maven_stage(tail)):
-        raise EvidenceError(f"maven 退出码 {code} · {_PHASE[phase]}失败", phase=phase)
+        raise EvidenceError(f"maven 退出码 {code} · {_PHASE[phase]}失败" + _maven_detail(tail, phase),
+                            phase=phase)
     return code
 
 
-def _safe_case(value):
+def _case_symbol(value):
     identifier = value.split("[", 1)[0].split("(", 1)[0]
     if not re.fullmatch(r"[\w.$-]+", identifier):
         return "case"  # A free-form display name can contain parameter values.
-    return re.sub(r"[^a-zA-Z0-9_.$-]", "_", identifier)[:180]
+    return identifier[:180]
+
+
+def _safe_case(value):
+    return re.sub(r"[^a-zA-Z0-9_.$-]", "_", _case_symbol(value))
 
 
 def _case_rows(node, depth=0):
@@ -252,7 +274,7 @@ def _case_rows(node, depth=0):
     if depth > 32:
         raise EvidenceError("测试报告嵌套过深")
     counters = {"failure": "failures", "error": "errors", "skipped": "skipped"}
-    totals = dict(tests=0, failures=0, errors=0, skipped=0, disabled=0)
+    totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0, "disabled": 0}
     for child in node:
         if child.tag in {"testsuite", "testsuites"}:
             entries = _case_rows(child, depth + 1)
@@ -286,8 +308,8 @@ def _identities(root: Path, plan: Suite, files: list[str]):
             yield path, directory / "target/surefire-reports", name
 
 
-_PY_FRAME = re.compile(r"^([^:\r\n]{1,400}\.py):([1-9]\d{0,6}):(?:[ \t]*(?:in \w+|([\w.]+)))?[ \t]*$", re.M)
-_JAVA_FRAME = re.compile(r"^[ \t]*at ([\w.$]+)\.([\w$<>]+)\(([\w$]+\.java):([1-9]\d{0,6})\)[ \t]*$", re.M)
+_PY_FRAME = re.compile(r"^([^:\r\n]{1,400}\.py):([1-9]\d{0,6}):(?:[ \t]*(?:in \w+|([\w.]+)))?[ \t]*$", re.MULTILINE)
+_JAVA_FRAME = re.compile(r"^[ \t]*at ([\w.$]+)\.([\w$<>]+)\(([\w$]+\.java):([1-9]\d{0,6})\)[ \t]*$", re.MULTILINE)
 _ASSERTIONS = {"AssertionError", "Failed", "java.lang.AssertionError", "org.junit.ComparisonFailure",
                "junit.framework.AssertionFailedError", "org.opentest4j.AssertionFailedError",
                "org.opentest4j.MultipleFailuresError"}
@@ -397,7 +419,8 @@ def _diagnostic(root, runner, case, status, path, sources):
 
 def _reports(s: Suite, root: Path, files: list[str], *, sources=None) -> dict:
     records = []
-    case_files, diagnostics = {}, []
+    case_files, diagnostics, assertion_lines = {}, [], {}
+    case_symbols = {}
     phases, failures = set(), []
     remaining = 32 << 20
     covered = set()
@@ -441,8 +464,14 @@ def _reports(s: Suite, root: Path, files: list[str], *, sources=None) -> dict:
                 if len(matches) != 1:
                     raise EvidenceError("无法将测试记录唯一对应到指定测试文件")
                 path = matches[0]
-                case_id = hashlib.sha256("\0".join((path, module, name)).encode()).hexdigest()[:12]
-                key = _safe_case(module + "." + name) + "#" + case_id
+                case_id = hashlib.sha256(f"{path}\0{module}\0{name}".encode()).hexdigest()[:12]
+                symbol = _case_symbol(module + "." + name)
+                key = _safe_case(symbol) + "#" + case_id
+                # Keep existing failure IDs stable across repairs. The ASCII
+                # preview is lossy, so retain the parameter-free identifier
+                # for exact method lookup when it differs from that preview.
+                if not symbol.isascii() and len(symbol) < 180:
+                    case_symbols[key] = symbol
                 records.append((key, status))
                 case_files[key] = path
                 if status != "pass":
@@ -453,24 +482,36 @@ def _reports(s: Suite, root: Path, files: list[str], *, sources=None) -> dict:
                     failures.append((key, issue["phase"], issue["exception"]))
                     if len(diagnostics) < _MAX_DIAGNOSTICS:
                         diagnostics.append({"case": key, **issue})
+                    elif "test_line" in issue:
+                        assertion_lines[key] = issue["test_line"]
                 if status != "skipped":
                     covered.add(path)
             if len(records) - start != sum(1 for _ in xml.iter("testcase")):
                 raise EvidenceError("有测试记录不在有效的测试套件内")
-    if not records or set(files) - covered:
-        missing = sorted(set(files) - covered)
-        names = "、".join(Path(p).name for p in missing[:4])[:240]
-        phase = "skipped" if set(missing) <= set(case_files.values()) else "report"
-        raise EvidenceError(f"有指定测试未运行或全部跳过（{len(missing)} 个文件）· {names}", phase=phase)
     # An unshown exception lacks the complete source frames required
     # for automatic repair. Only a full set of assertions is actionable.
     if len(diagnostics) < len(failures) and phases != {"assertion"}:
         phases.add("harness")
     phase = next(iter(phases), "pass") if len(phases) <= 1 else "harness"
-    return {"runner": s.runner, "reports": hashes, "cases": records, "case_files": case_files,
+    proof = {"runner": s.runner, "reports": hashes, "cases": records, "case_files": case_files,
+            **({"case_symbols": case_symbols} if case_symbols else {}),
             "phase": phase, "diagnostics": diagnostics, "repairable_exception": False,
+            **({"assertion_lines": assertion_lines} if assertion_lines else {}),
             **({"failure_index": failures} if len(failures) > len(diagnostics) else {}),
             **{key: sum(row[1] == key for row in records) for key in ("pass", "failure", "error", "skipped")}}
+    if not records or set(files) - covered:
+        missing = sorted(set(files) - covered)
+        names = "、".join(Path(p).name for p in missing[:4])[:240]
+        # Maven can stop the reactor at the first red module. Keep the validated
+        # reports for diagnosis only if every missing module is wholly absent.
+        absent = {location for path, location, _ in identities if path in missing}
+        partial = (s.runner == "maven" and phase == "assertion" and absent
+                   and all(location not in absent for path, location, _ in identities if path in covered))
+        detail = f"已执行 {len(records)} 项，断言失败 {proof['failure']} 项 · " if partial else ""
+        phase = "skipped" if set(missing) <= set(case_files.values()) else "report"
+        raise EvidenceError(detail + f"有指定测试未运行或全部跳过（{len(missing)} 个文件）· {names}",
+                            phase=phase, partial=proof if partial else None)
+    return proof
 
 
 def _once(root, expected, tests, extra, run, timeout, originals, maven_settings, sources):
@@ -500,16 +541,23 @@ def _once(root, expected, tests, extra, run, timeout, originals, maven_settings,
             plan.argv[1:1] = ["-s", str(maven_settings)]
         if any(p.exists() for p in plan.reports):
             raise EvidenceError("测试报告位置已被占用")
-        inputs = {p: hashlib.sha256(_read(copy / p, _MAX_INPUT)).digest()
-                  for p in [*expected, *extra] if p.endswith((".py", ".java", ".xml", ".toml"))}
+        # capture() already checked every copied byte against the candidate.
+        # Only the host-supplied originals and probes differ from that snapshot.
+        inputs = {p: stamp.partition("/")[0] for p, stamp in expected.items()
+                  if p.endswith((".py", ".java", ".xml", ".toml"))}
+        for name, data in (originals or {}).items():
+            inputs[name] = hashlib.sha256(data).hexdigest()
+        for name in extra:
+            inputs[name] = hashlib.sha256(_read(copy / name, _MAX_INPUT)).hexdigest()
         code = run(plan, timeout)
-        if any(hashlib.sha256(_read(copy / p, _MAX_INPUT)).digest() != h for p, h in inputs.items()):
+        if any(hashlib.sha256(_read(copy / p, _MAX_INPUT)).hexdigest() != h for p, h in inputs.items()):
             raise EvidenceError("测试期间副本源码、配置或断言发生变化")
         try:
             record = _reports(plan, copy, files, sources=sources)
         except EvidenceError as exc:
+            partial = {**exc.partial, "exit": code} if exc.partial and code == 1 else None
             raise EvidenceError(f"{plan.runner} 退出码 {code} · {_PHASE[exc.phase]} · {exc}",
-                                phase=exc.phase) from exc
+                                phase=exc.phase, partial=partial) from exc
         record["exit"] = code
         return record
 
@@ -530,7 +578,11 @@ def replay(root: Path, expected: dict, tests: list[str], extra: dict[str, str],
     if phase == "pass" or (code != 1 and phase in {"assertion", "test_exception"}):
         record["phase"] = phase = "harness"
     detail = "、".join(" ".join((d["case"], d["exception"])).strip() for d in record["diagnostics"])
-    summary += f" · {_PHASE[phase]} · 退出码 {code}" + (" · " + detail[:600] if detail else "")
+    label = _PHASE[phase]
+    if (phase == "harness" and code == 1 and not record.get("failure_index")
+            and {d["phase"] for d in record["diagnostics"]} == {"assertion", "test_exception"}):
+        label = "断言失败与测试调用异常并存，未确认全部异常的来源"
+    summary += f" · {label} · 退出码 {code}" + (" · " + detail[:600] if detail else "")
     if "failure_index" in record:
         summary += f" · 已判定 {len(record['failure_index'])} 项，预览最多 {_MAX_DIAGNOSTICS} 项"
     if phase == "assertion":

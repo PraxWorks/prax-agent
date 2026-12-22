@@ -1,11 +1,11 @@
 """Compare failures against task-start code. New checks never create legacy exemptions."""
 from __future__ import annotations
 
-from collections import Counter
 import hashlib
 import os
-from pathlib import Path
 import subprocess
+from collections import Counter
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .local_replay import EvidenceError, _read, capture, test_kind
@@ -89,8 +89,12 @@ def compare_observations(current, old, paths):
             path = report["case_files"].get(key)
             if path in paths:
                 results.setdefault(path, {}).setdefault(key, Counter())[state] += 1
+        # Added checks run from identical bytes. Two AssertionErrors
+        # at different assertions are not the same failure.
+        lines = {**report.get("assertion_lines", {}),
+                 **{d["case"]: d["test_line"] for d in report.get("diagnostics", ()) if d.get("test_line")}}
         for key, phase, error in _issues(report):
-            errors.setdefault(key, Counter())[phase, error] += 1
+            errors.setdefault(key, Counter())[phase, error, lines.get(key)] += 1
         return results, errors
 
     before, then = group(old)
@@ -108,7 +112,7 @@ def compare_observations(current, old, paths):
             other = left[key]
             if other["pass"] == n:
                 kind = "regression"
-            elif other["failure"] + other["error"] == n:
+            elif n == 1 and other["failure"] + other["error"] == n:
                 kind = "paired_red" if counts == other and now.get(key) == then.get(key) else "changed_failure"
             else:
                 continue

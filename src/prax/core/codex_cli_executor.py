@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .codex_lifecycle import finish_read_only
-from .orchestrator_loop import StepInterrupted
+from .orchestrator_loop import ReviewHandoff, StepInterrupted
 from .subprocess_env import child_env
 
 _NESTED_CODEX_ENV = (
@@ -92,9 +92,13 @@ def is_available() -> bool:
 class CodexCliExecutor:
     def __init__(self, *, on_event: Callable[[dict], None] | None = None,
                  network_access: bool | None = None, evidence_schema: str | None = None,
-                 offline_remaining: Callable[[], float] | None = None):
+                 offline_remaining: Callable[[], float] | None = None,
+                 handoff_due: Callable[[], bool] | None = None):
         if offline_remaining is not None and network_access is not False:
             raise ValueError("Only scoped offline tasks can have an execution deadline")
+        if handoff_due is not None and offline_remaining is None:
+            raise ValueError("A scheduled handoff requires an offline deadline")
+        self._handoff_due = handoff_due
         self._offline_remaining = offline_remaining
         self._on_event = on_event
         self._network_access = network_access
@@ -205,6 +209,8 @@ class CodexCliExecutor:
         disconnected_at = None
         active = set()
         stopped_after_completion = False
+        handoff = False
+        edited = set()
         completed = False
         terminal = asyncio.get_running_loop().create_future() if self._evidence_schema else None
         clock = asyncio.get_running_loop().time
@@ -307,8 +313,15 @@ class CodexCliExecutor:
                     "file_change",
                 }:
                     tool_calls.append(dict(item))
+                    if (self._handoff_due and item_type == "file_change"
+                            and item.get("status") == "completed"):
+                        for change in item.get("changes") or ():
+                            path = change.get("path") if isinstance(change, dict) else None
+                            if isinstance(path, str) and path:
+                                edited.add(path)
 
-        tasks = [asyncio.create_task(fn()) for fn in (write_prompt, read_errors, read_events, proc.wait)]
+        events = asyncio.create_task(read_events())
+        tasks = [asyncio.create_task(fn()) for fn in (write_prompt, read_errors, proc.wait)] + [events]
         try:
             if terminal is not None:
                 pending = set(tasks)
@@ -343,6 +356,14 @@ class CodexCliExecutor:
                         limit = min(limit, self._offline_remaining())
                         if limit <= 0:
                             raise StepInterrupted("Offline task budget exhausted")
+                    # Yield only between tools. Never treat a stalled transport,
+                    # process exit or the overall timeout as a scheduled handoff.
+                    if (self._handoff_due and own_group and sandbox == "workspace-write"
+                            and result_session_id and edited and not active and not reconnect
+                            and not completed and proc.returncode is None and not events.done()
+                            and self._handoff_due()):
+                        handoff = True
+                        raise StepInterrupted("Offline execution window ended")
                     done, pending = await asyncio.wait(pending, timeout=limit,
                                                        return_when=asyncio.FIRST_COMPLETED)
                     for task in done:
@@ -384,6 +405,11 @@ class CodexCliExecutor:
             await asyncio.gather(*tasks, return_exceptions=True)
             with suppress(asyncio.TimeoutError, OSError):
                 await asyncio.wait_for(proc.communicate(), timeout=2)
+                if handoff and proc.returncode == -signal.SIGKILL:
+                    try:
+                        os.killpg(proc.pid, 0)
+                    except ProcessLookupError:
+                        raise ReviewHandoff(result_session_id, edited) from None
             raise
         finally:
             if reconnect and self._on_event:

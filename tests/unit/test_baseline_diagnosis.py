@@ -1,5 +1,4 @@
 """Counterfactual comparisons use the original bytes and never certify a red result."""
-from pathlib import Path
 import subprocess
 from unittest.mock import Mock
 
@@ -98,6 +97,23 @@ def test_review_packet_is_bound_and_limited(project):
     assert "private_value" not in str(data)
     (project / "scale.py").write_text("k=3")
     assert "@1" not in packet(project, current, {"changed": ["scale.py"]}, origin)["source_excerpts"]
+
+
+def test_contract_review_receives_current_production_and_old_and_new_test(project):
+    origin = OriginalInputs(project, capture(project))
+    original_test = (project / "test_f.py").read_text()
+    (project / "scale.py").write_text("k=42")
+    (project / "test_f.py").write_text(original_test.replace("==7", "==42"))
+    (project / "credentials.py").write_text("private_value=7")
+    current = capture(project)
+    request = {"old_test_conflict": ["case"], "original_tests_in_HEAD": ["test_f.py"]}
+    data = packet(project, current, request, origin)
+    excerpts = {data["file_index"][k]: v for k, v in data["source_excerpts"].items()}
+    assert data["original_test_contents"] == {"test_f.py": original_test}
+    assert "==42" in excerpts["test_f.py"] and excerpts["scale.py"] == "k=42"
+    assert "private_value" not in str(data)
+    (project / "scale.py").write_text("k=99")
+    assert "k=99" not in str(packet(project, current, request, origin))
 
 
 def test_only_exact_citation_anchors_resolve():

@@ -1,8 +1,8 @@
 {
   "name": "praxagent",
-  "version": "2.0.0-beta.1",
+  "version": "2.1.0",
   "publishConfig": {
-    "tag": "beta"
+    "tag": "latest"
   },
   "description": "Open-source coding agent runtime — test-verify-fix loops, persistent memory, multi-model orchestration",
   "bin": {
@@ -38,6 +38,8 @@
     "docs/7x24-harness-architecture-evolution.md",
     "docs/CORE-PRINCIPLES.md",
     "docs/BENCHMARKS.md",
+    "docs/assets/work-architecture.svg",
+    "docs/assets/work-architecture.zh-CN.svg",
     "docs/assets/work-replay.svg",
     "docs/assets/work-replay.zh-CN.svg",
     "docs/assets/benchmark-frameworks.svg",

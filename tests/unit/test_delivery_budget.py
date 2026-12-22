@@ -115,3 +115,59 @@ def test_repair_review_only_receives_complete_failed_independent_checks():
     assert failing_probes(probes, locations, ["old", "red"]) == {"test_fail.py": sample}
     assert failing_probes(probes, locations, ["red"], limit=2) == {}
     assert failing_probes(probes, locations, []) == {}
+
+
+def test_review_schedule_uses_measured_review_and_has_no_deadline_credit():
+    t = [0.]
+    policy = RepairPolicy(seconds=600, clock=lambda: t[0])
+    assert policy.review_reserve() == 240
+    policy.review_seconds = 63
+    t[0] = 462
+    assert policy.can_dispatch() and policy.review_reserve() >= 63
+    t[0] = 534
+    assert policy.remaining() > policy.review_seconds
+    assert not policy.can_dispatch()
+    assert policy.decide(2, "changed", [("pending", "failure")]).action == "stop"
+    assert policy.deadline == 600 and not policy.pending
+
+
+@pytest.mark.skipif(os.name != "posix", reason="dedicated POSIX worker process group")
+@pytest.mark.parametrize("state", ["idle", "busy", "disconnected", "unreaped", "read_only"])
+def test_window_handoff_needs_clean_idle_worker(tmp_path, monkeypatch, state):
+    import json
+
+    from prax.core.orchestrator_loop import ReviewHandoff
+
+    events = [{"type": "thread.started", "thread_id": "own"},
+              {"type": "turn.started"},
+              {"type": "item.completed", "item": {"type": "file_change", "id": "a",
+               "status": "completed", "changes": [{"path": "own.py"}]}}]
+    if state == "read_only":
+        events[-1]["item"] = {"type": "command_execution", "id": "a"}
+    if state == "busy":
+        events.append({"type": "item.started", "item": {"type": "command_execution", "id": "b"}})
+    if state == "disconnected":
+        events.append({"type": "error", "message": "Reconnecting... 1/3"})
+    if state == "unreaped":
+        killpg = os.killpg
+        monkeypatch.setattr(os, "killpg", lambda pid, sig: killpg(pid, sig) if sig else None)
+    stub = tmp_path / "codex"
+    stub.write_text("#!/bin/sh\necho $$ > worker.pid\n" +
+                    "".join(f"echo '{json.dumps(e)}'\n" for e in events) + "exec /bin/sleep 30\n")
+    stub.chmod(0o700)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    observed = []
+    async def run():
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + .45
+        cli = CodexCliExecutor(network_access=False, on_event=observed.append,
+                               offline_remaining=lambda: min(.03, deadline - loop.time()),
+                               handoff_due=lambda: len(observed) >= len(events))
+        await asyncio.wait_for(cli.run("local", cwd=str(tmp_path)), timeout=5)
+    with pytest.raises(StepInterrupted) as caught:
+        asyncio.run(run())
+    assert isinstance(caught.value, ReviewHandoff) == (state == "idle")
+    if state == "idle":
+        assert caught.value.session_id == "own" and caught.value.edited == {"own.py"}
+    with pytest.raises(ProcessLookupError):
+        os.kill(int((tmp_path / "worker.pid").read_text()), 0)

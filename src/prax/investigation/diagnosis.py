@@ -14,6 +14,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 from ..core.codex_cli_executor import CollectionTimeout
+from ..core.findings import REVIEW_RULES
 from ..core.orchestrator_loop import (
     VERIFY_ANSWER_ONLY,
     OrchestratorLoop,
@@ -126,7 +127,7 @@ conditional guidance. Do not claim to have executed it. Keep each answer
 compact, usually one paragraph or a few steps per answer. Avoid repeating
 the same example across sections. No copied conversations."""
 
-_CLOSING_INSTRUCTIONS = """
+_CLOSING_INSTRUCTIONS = REVIEW_RULES + """
 Classify closing.intent from the USER'S QUESTION alone, ignoring gaps or
 ideas that occurred during review. Use explain when asked what something
 means or how it currently works, advise for requested changes, instructions
@@ -186,7 +187,7 @@ answers 是直接展示的正文，每项先给答案。不要拿个别样例代
 每个回答尽量用一段或几个短步骤，findings 只补充证据，不重复写长报告。
 优先为不同问题各找一处代表性证据，覆盖关键点后及时返回。引用可回读的普通源码、说明文档或 pom.xml 的模块列表，
 不引用隐藏路径。每轮回答均需独立覆盖原问题，后续只为缺口补充新取证。"""
-_COLLECT = """本轮只读。即使没有日志或源码定位，也要给出有边界的专业判断和区分主要可能性的具体方法。区分推断和实测，不宣称已经独立验证。
+_COLLECT = REVIEW_RULES + """本轮只读。即使没有日志或源码定位，也要给出有边界的专业判断和区分主要可能性的具体方法。区分推断和实测，不宣称已经独立验证。
 用公开进度向用户解释每个检查阶段。开始时说明该步要确认的问题。每组相关查阅后，先用一两句说明具体位置、可观察事实、对用户问题的影响，以及接下来要消除的疑点，再做下一步。标明对应的计划项。不要只报文件名或命令成功，不输出私有推理、命令原文、日志或敏感内容。
 只读仓库中的必要源码、文档和 Git 差异。
 禁止直接读日志、私有配置、个人数据、.ai-local、环境变量和凭据，禁止运行测试或启动服务、登录、发消息和写文件。

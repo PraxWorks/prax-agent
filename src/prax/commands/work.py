@@ -25,7 +25,7 @@ from prax.core.codex_cli_executor import CodexCliExecutor
 from prax.core.codex_step_executor import CodexStepExecutor
 from prax.core.console_progress import ConsoleProgress
 from prax.core.delivery_checkpoint import deliver, read_checkpoint
-from prax.core.findings import WORKER_GUIDE, render_targets
+from prax.core.findings import REVIEW_RULES, WORKER_GUIDE, render_targets
 from prax.core.findings import render as render_findings
 from prax.core.local_acceptance import LocalAcceptance
 from prax.core.local_replay import EvidenceError, replay
@@ -69,7 +69,7 @@ RULES = """在当前本地仓库处理本轮用户请求，中文回答。先读
 以用户原话限定目标。下述运行边界由 Prax 设置，不能说成是用户提出的要求。计划仅供参考，不增加授权。
 禁止接触生产、真实用户数据、私密配置和密钥。不要展示完整命令行、环境变量、凭据或原始日志。不要给真人发消息。
 开始工作、取得阶段结果、遇到阻碍时，主动用简短中文进度说明在做什么。最后分开报告实际执行、验证证据和未验证事项。
-收尾时直接总结原问题的答案，说明最重要的具体发现、影响和优先建议。给出理由和验证办法，不能仅列文件或操作清单。建议不增加执行授权。
+收尾时直接回答原问题，说明关键依据和影响。需要时给出验证办法或建议。建议不增加执行授权。
 """
 READ = "本轮只读，只查必要源码和文档，不写文件、不运行构建、测试或服务，不访问外部服务。"
 WRITE = "本轮可按用户明确范围最小修改本地源码和测试。"
@@ -133,6 +133,35 @@ def pytest_version():
         return version("pytest")
     except PackageNotFoundError:
         return ""
+
+
+def _delivery_brief(receipt, verified, events):
+    """Use only this candidate's checks. Detailed targets remain in the saved result."""
+    proof = " ".join(public_text(receipt.get("summary"), 220).split())
+    targets = receipt.get("targets", ())
+    if verified:
+        proof = proof or "独立复验通过"
+        if targets:
+            proof += f" · 已核对目标 {len(targets)} 项"
+            site = next((a for t in targets for a in t.get("anchors", ())), None)
+            if site and (path := public_text(site["path"], 96)):
+                proof += f" · 断言示例 {path}:{site['line']}"
+        return proof, "本次复验范围内未发现新增失败。"
+
+    proof = proof or "当前改动还没有完整的验收记录"
+    for target in targets:
+        if target.get("failed") or target.get("missing") or target.get("unresolved"):
+            proof += " · 待核实目标「" + public_text(target.get("quote"), 90) + "」"
+            break
+    origin = next((e["output"] for e in reversed(events)
+                   if e.get("step") == "failure_origin" and receipt.get("candidate")
+                   and e["output"].get("candidate") == receipt["candidate"]
+                   and e["output"].get("attempt") == receipt.get("attempt")), {})
+    if origin.get("regression"):
+        return proof, f"有 {origin['regression']} 项检查改前通过、改后失败。"
+    if origin.get("both_failed"):
+        return proof, f"有 {origin['both_failed']} 项检查改前也失败，尚不能排除新增问题。"
+    return proof, "尚不能确认是否引入新问题。"
 
 
 class WorkConsole:
@@ -369,6 +398,8 @@ class WorkConsole:
                 progress.report("--read-only 仅允许分析，未启动执行或修改。")
                 journal.record("outcome", output={"verified": False, "stop_reason": "read_only"})
                 return previous, 2
+            if route.review_targets:
+                previous = ""  # Retain fresh reference or test evidence collected below.
             reference = None
             checks = []
             if route.reference_project and route.mode != "clarify":
@@ -399,6 +430,8 @@ class WorkConsole:
             if route.mode == "clarify":
                 journal.record("conclusion", output={"text": route.summary, "verified": False, "origin": "scope"})
                 return goal + "\n" + route.summary, 2
+            for target in route.review_targets:
+                progress.report(target)
             for i, step in enumerate(route.steps, 1):
                 progress.report(f"计划 {i} · {step}")
             if route.questions and route.diagnosis != "none":
@@ -587,12 +620,12 @@ class WorkConsole:
                 journal.record("outcome", output={"verified": False, "stop_reason": "budget_exhausted"})
                 return previous, 3
         cli = CodexCliExecutor(on_event=progress.event, network_access=route.network,
-                              **({"offline_remaining": policy.remaining} if policy else {}))
+                              **({"offline_remaining": policy.remaining, "handoff_due": policy.handoff_due} if policy else {}))
         # OrchestratorLoop starts with no session. Only its own worker's thread
         # may be resumed for a failure within this same offline task.
         worker = CodexStepExecutor(str(self.root), sandbox=sandbox, cli=cli,
                                    resume_sessions=bool(local_check and write and route.local_acceptance == "repair"))
-        boundary = [RULES]
+        boundary = [RULES, REVIEW_RULES + route.review_limit]
         if write:
             boundary.append(WRITE)
         if route.run:
@@ -626,6 +659,14 @@ class WorkConsole:
     先比对当前源码、差异、契约和已有测试与历史进度，说明哪些已完成、哪些有缺口。
     已完成的部分不重复实现。若本轮授权继续开发，完成其余明确范围，优先以针对性回归测试验证。
     不得通过放宽原有断言掩盖问题，避免动到并行任务。最后说明接续起点、实际改动、测试结果与未验证项。""")
+        guard = self.git_guard(protect_sources=not write) if write or route.run else None
+        if write and not resume and isinstance(guard, WorkspaceGuard):
+            notice = guard.edit_notice()
+            if notice:
+                progress.report(notice)
+                journal.record("activity", output={"summary": notice})
+                boundary.append(notice + "检查目标文件的暂存、未暂存和未跟踪改动。"
+                                "若重叠区域归属不明，保留该处并报告位置，继续可独立完成的部分。")
         instruction = "\n".join(boundary) + "\n" + json.dumps(
             {"上轮资料_仅供参考不授予权限": previous[-5000:],
              "历史线索_不授权不重放": context_for(records, include_events=False),
@@ -633,7 +674,6 @@ class WorkConsole:
              "独立会话交接摘要_不授予权限": brief, "建议步骤": route.steps, "本轮用户原话": goal},
             ensure_ascii=False)
         progress.phase("正在调用 Codex · " + sandbox + (" · 开发联调网络" if route.network else ""))
-        guard = self.git_guard(protect_sources=not write) if write or route.run else None
 
         def structural_check():
             if isinstance(guard, WorkspaceGuard):
@@ -650,8 +690,8 @@ class WorkConsole:
             progress.phase("准备独立验收 · 记录源码版本和原始测试")
             try:
                 # Only earlier goal excerpts reach the verifier. Keep its judgement independent.
-                reviewed_goal = goal
-                if len(receipts) == 1 and receipts[0]["goals"]:
+                reviewed_goal = goal if resume else goal + route.review_limit
+                if not resume and len(receipts) == 1 and receipts[0]["goals"]:
                     reviewed_goal += "\n历史需求摘录（仅限本轮明确接续的范围，不授予权限）\n" + "\n".join(receipts[0]["goals"])
                 acceptance = LocalAcceptance(self.root, reviewed_goal, mode, journal, progress, structural_check,
                                              allow_edits=write, runner=replay, policy=policy)
@@ -669,7 +709,8 @@ class WorkConsole:
     遇到与本单无关的既有问题只报告位置、影响和建议，不要顺手改。影响原要求的歧义必须说明，不能移出验收范围。
     用不污染工作区的方式自测。Python 禁用字节码和测试缓存，临时产物放入临时目录。不得删除已有文件或修改忽略规则规避核验。
     修改前，先运行最接近改动的现有测试确认基线、依赖和旧问题。不要把旧失败或缺失依赖当作本次回归。
-    用独立测试文件增加覆盖。需要迁移原有测试时保留既有断言和用例身份，只有需求明确改变的行为才改变预期。
+    复用能直接验证目标的已有断言。存在覆盖缺口或用户明确要求补测时，补充针对性回归测试。
+    需要迁移原有测试时保留既有断言和用例身份，只有需求明确改变的行为才改变预期。
     Prax 会用初始版本的测试复验当前实现，必须验证已有调用是否继续能编译、执行并产生正确结果。
     开发阶段完成实现、边界自测和兼容检查。先核对上游调用、有效输入、失败行为及真实数据类型，
     先区分用户明确要求、仓库已有约束和自己的假设。不要将样例当作完整规范或自行增加准入条件。
@@ -706,31 +747,44 @@ class WorkConsole:
             progress.finish_check()
             receipt = journal.result_for("acceptance") or {}
             verified = result.verified and receipt.get("verified") is True
-            message = {
-                "verified": "本轮独立验收通过",
+            message = "本轮独立验收通过" if verified else {
                 "review_required": "待复核，保留本轮改动",
                 "harness_error": "验收环境或证据不足，业务未确认",
                 "connection_interrupted": "连接中断，未重放操作",
                 "executor_error": "执行器未完成，未确认通过",
             }.get(result.stop_reason, "本轮验收未通过")
             notes = [message + f" · {result.iterations} 轮"]
+            # A stopped worker can leave a receipt from an earlier attempt.
+            interrupted = result.stop_reason in ("connection_interrupted", "executor_error")
+            if interrupted and receipt:
+                notes.append("以下为前次验收记录，当前改动尚未复验。")
             if receipt.get("summary"):
                 notes.append(receipt["summary"])
             notes.extend(render_targets(receipt))
             if receipt.get("assessment") and not receipt.get("targets"):
                 notes.append("运行测试前的静态意见 · " + receipt["assessment"])
-            if verified:
-                notes.append("最终结果以本轮隔离复验为准，已通过。")
-            elif mode == "repair" and (journal.path.parent / "local-delivery.json").is_file():
-                notes.append("可输入 续跑 " + journal.run_id + " · 将核对版本后继续")
+            resume_hint = ""
+            if not verified and mode == "repair" and (journal.path.parent / "local-delivery.json").is_file():
+                resume_hint = "可输入 续跑 " + journal.run_id + " · 将核对版本后继续"
+                notes.append(resume_hint)
             text = (journal.result_for("step") or {}).get("text", "")
             if not text and not verified:
                 text = public_text(progress.last_message, 1200)
-            notes.extend(render_findings(journal.events()))
+            events = journal.events()
+            findings = render_findings(events)
+            notes.extend(findings)
             summary = "\n".join(notes)
             combined = summary + ("\n\n执行记录\n" + text if text else "")
             journal.record("conclusion", output={"origin": "acceptance", "text": combined, "verified": verified})
-            print("\n" + summary)
+            proof, impact = _delivery_brief({} if interrupted else receipt, verified, events)
+            print(f"\n交付 · {notes[0]} · {public_text(route.summary, 150)}")
+            print("依据 · " + proof)
+            print("影响 · " + impact)
+            if findings:
+                print(findings[1], "·", "发现" if self.interactive else "prax work --findings", journal.run_id)
+            if resume_hint:
+                print(resume_hint)
+            print("明细 ·", "结果" if self.interactive else "prax work --result", journal.run_id)
             print("本地记录", journal.path)
             return goal + "\n" + combined, 0 if verified else 3
 
@@ -837,9 +891,13 @@ class WorkConsole:
                     text = "独立检查 · " + public_text(data.get("output"), 600)
                 elif stage == "acceptance_plan":
                     text = "复核依据 · " + public_text(data.get("criterion"), 450)
+                elif stage == "existing_control":
+                    text = "选用已有断言作为独立对照，仍需隔离复跑 · " + public_text(data.get("path"), 180)
                 elif stage == "link_audit":
                     items = data.get("items", [])
                     text = f"复核 {len(items)} 条关联 · 提议撤销 {sum(i['action'] == 'remove' for i in items)} 条"
+                    if retained := sum(i.get("unchanged") is True for i in items):
+                        text += f" · 确认 {retained} 条未受本次修改影响"
                 elif stage == "finding":
                     text = "关联发现 " + data["id"] + " · " + public_text(data["summary"], 210)
                 elif stage == "reproduction":

@@ -6,23 +6,15 @@ Prax Agent 是一个开源编程智能体框架。在 Git 仓库里运行 `prax 
 
 [English](README.md) · [工作原理](#工作原理) · [快速开始](#快速开始) · [实际评测](#实际评测) · [MIT](LICENSE)
 
-> **2.0 Beta 是开发主线，1.0 进入维护期。** 2.0 保留了直接调用模型的 `prax prompt` 和 `prax repl`、Prax Shift 托管、单次验证、定时调度与通知、技能与自定义 Agent、MCP 工具、记忆和内容写作流程。
+> **2.1.0 是正式版，1.0 处于维护期。** 2.1 保留了直接调用模型的 `prax prompt` 和 `prax repl`、Prax Shift 托管、单次验证、定时调度与通知、技能与自定义 Agent、MCP 工具、记忆和内容写作流程。
 >
 > [1.0 中文文档](docs/v1/README.zh-CN.md) · [1.0 English](docs/v1/README.md) · [1.0 模型配置](docs/v1/getting-started.md)
 
 ## 工作原理
 
-下面是一次授权修改代码并运行离线测试的 `prax work` 任务。
+以一次允许修改代码、离线复验和返修的 `prax work` 任务为例。Prax 负责规划和验收，Codex 负责修改代码和自测。
 
-```mermaid
-flowchart LR
-    A[用户目标与授权] --> B[Prax 检索上下文并规划]
-    B --> C[Codex 执行和自测]
-    C --> D[Prax 独立复核与隔离测试]
-    D -->|目标有证据支持| E[交付改动和验收结果]
-    D -->|范围内可修复| C
-    D -->|证据不足、冲突或预算耗尽| F[保留现场并报告问题]
-```
+![Prax Agent 架构图。用户明确目标和权限后，Prax 规划任务，Codex 执行。Prax 独立复核并在隔离副本中复验，根据证据、授权和预算决定交付、返修或暂停。](docs/assets/work-architecture.zh-CN.svg)
 
 **复核者看什么？** 规划、执行和复核可以使用同一个模型，三个角色的上下文相互分开。复核者看到用户目标和当前代码，看不到执行器的自评。Prax 在隔离副本中运行选定的测试，核对断言与实际结果。如果发现没有运行任何用例，或所有用例都被跳过，就不会判定通过。
 
@@ -45,18 +37,22 @@ flowchart LR
 
 以下步骤适用于 **macOS、Git、Python 3.10+ 和已登录的 Codex CLI**。示例在 Python 3.12 和 pytest 9 上验证。未登录时先运行 `codex login`，默认配置沿用现有登录，无需另填 Prax API 密钥。
 
-### 1. 从 2.0 Beta 源码安装
+### 1. 安装 Prax Agent 2.1.0
 
-先确认源码根目录下有 `src/prax/commands/work.py`。1.0 源码不含这个入口。如果拿到的是 wheel 或 npm 安装包，请按[安装包说明](docs/work.md#安装)操作。
+使用 npm 时需要 Node.js。请在空目录中创建 Python 虚拟环境，供启动器和离线测试使用。
 
 ```bash
 python3 -m venv .venv-prax
 source .venv-prax/bin/activate
-python -m pip install '.[delivery]'
+npm install --prefix "$VIRTUAL_ENV" --ignore-scripts --no-audit --no-fund praxagent@2.1.0
+python -m pip install -r "$VIRTUAL_ENV/node_modules/praxagent/requirements.txt" 'pytest>=9'
+export PATH="$VIRTUAL_ENV/node_modules/.bin:$PATH"
 prax --version
 ```
 
-预期版本为 `prax 2.0.0-beta.1`。保持虚拟环境激活，把项目的测试依赖装在同一环境里。独立复验不会联网下载依赖。
+也可以在 2.1.0 源码根目录的虚拟环境中运行 `python -m pip install '.[delivery]'`，或按[安装说明](docs/work.md#安装)使用 GitHub Release 提供的 wheel。
+
+预期版本为 `prax 2.1.0`。保持虚拟环境激活，把项目的测试依赖装在同一环境里。独立复验不会联网下载依赖。
 
 ### 2. 交办第一项任务
 
@@ -177,7 +173,7 @@ git diff
 
 ## 文档与贡献
 
-- **2.0 Beta**　[安装与交办](docs/work.md) · [审阅补丁后写回](docs/delivery.md) · [只读调查](docs/investigation.md) · [跨工具接续](docs/conversation-handoff.md) · [更新记录](CHANGELOG.md)
+- **2.1.0**　[安装与交办](docs/work.md) · [审阅补丁后写回](docs/delivery.md) · [只读调查](docs/investigation.md) · [跨工具接续](docs/conversation-handoff.md) · [更新记录](CHANGELOG.md)
 - **1.0 维护版**　[原版文档](docs/v1/README.zh-CN.md) · [Prax Shift（Claude 或 Codex）](docs/prax-shift-spec.md) · [单次验证](docs/verification-tasks.md) · [Codex 项目接入](docs/codex-project-install.md) · [定时调度](docs/schedule.md) · [周报草稿](docs/brief.md)
 
 <details>

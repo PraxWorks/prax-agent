@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-22
+
+### Changed
+
+- Prax Work distinguishes reproducible problems from optional design suggestions
+  and limits follow-up edits to the approved scope.
+- Independent verification links failures to individual assertions, including
+  Unicode test names. It reports unresolved checks separately and reruns failed
+  cases and independent probes before a new review.
+- Resuming a task preserves its original time budget and checks for overlapping
+  changes. A change in the Git revision alone does not prove a conflict.
+- Offline checks distinguish missing dependencies and incomplete Maven reports
+  from product failures. Incomplete checks still block acceptance.
+- The [English](README.md) and [Chinese](README.zh-CN.md) guides include the
+  workflow diagram and installation instructions for the stable npm channel.
+
 ## [2.0.0-beta.1] - 2026-12-21
 
 ### Added

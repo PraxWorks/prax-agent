@@ -1,6 +1,6 @@
 name: Publish to npm
 
-# Both triggers require the tag of this beta. The manual run is for retries.
+# Publish a stable tag only. Manual retries must select the same tag.
 on:
   release:
     types: [published]
@@ -23,7 +23,7 @@ jobs:
           node-version: latest
           registry-url: "https://registry.npmjs.org"
 
-      - name: Check beta release
+      - name: Check stable release
         env:
           IS_PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
@@ -31,11 +31,11 @@ jobs:
           const assert = require("node:assert/strict");
           const { name, version, publishConfig } = require("./package.json");
           assert.equal(name, "praxagent");
-          assert.match(version, /^\d+\.\d+\.\d+-beta\.[1-9]\d*$/);
-          assert.equal(publishConfig.tag, "beta");
+          assert.match(version, /^\d+\.\d+\.\d+$/);
+          assert.equal(publishConfig.tag, "latest");
           assert.equal(process.env.GITHUB_REF, "refs/tags/v" + version);
           if (process.env.GITHUB_EVENT_NAME === "release") {
-            assert.equal(process.env.IS_PRERELEASE, "true");
+            assert.equal(process.env.IS_PRERELEASE, "false");
           }
           JS
 
@@ -43,5 +43,5 @@ jobs:
       - name: Update npm
         run: npm install -g npm@latest
 
-      - name: Publish beta
-        run: npm publish --tag beta
+      - name: Publish stable release
+        run: npm publish --tag latest

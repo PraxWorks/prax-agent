@@ -11,6 +11,7 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
+from .assertion_sites import sole_probe_check
 from .local_replay import EvidenceError, _read
 from .review_context import _public_path
 from .target_evidence import missing_cases
@@ -28,7 +29,19 @@ SCHEMA = {"type": "array", "maxItems": 4, "items": {
     "type": "object", "properties": _FIELDS, "required": list(_FIELDS),
     "additionalProperties": False,
 }}
+REVIEW_RULES = """
+审查时允许没有缺陷。先看用户要求、项目已有约定和现有操作路径，说明在什么条件下实际发生了什么、妨碍了哪一步。只把有证据的违约或使用受阻列为缺陷。
+截图能证明当时可见的裁切、遮挡等现象。单帧不能证明无法滚动、点击无效或用户一定看不懂。先核对已有提示、替代操作及反例。预览数据、渲染环境和可滚动边界造成的疑点要单列为待核实，不能直接归因于产品。
+保留正常行为。文案、样式或交互偏好仅在有用时单列为可选建议，不凑问题数或优先级。没有明确缺陷就直说。
+泛指修复只覆盖能核实的缺陷。写入前先用当前实现、渲染、已有约定或复现结果核实影响。只修受影响的行为，保留其他设计。用户明确要求的设计变更按需求执行，无需证明旧设计有错。
+测试验证用户要的结果和已有行为。不能自拟一种实现、添加只接受这种实现的断言，再以断言失败证明原来有问题。
+"""
+
 GUIDE = """
+Ground each defect in a violated requirement or demonstrable impairment. Check
+the existing interaction and alternative valid implementations. A proposed
+improvement or a new test that demands it cannot establish a requirement.
+Respect explicitly requested design changes. Retain all regression checks.
 Before returning, account for every separate issue and pending choice in the user's
 request. Include the concrete issues found along the way. Use findings for every
 confirmed independent issue left unchanged and every choice awaiting the user's
@@ -72,6 +85,10 @@ AUDIT = {"type": "array", "maxItems": 96, "items": object_schema({
     "reason": {"type": "string", "minLength": 1, "maxLength": 180},
 })}
 TARGET_GUIDE = """
+The quote must entail the expectation. A generic request to fix issues does not
+mandate suggested copy, layout or implementation. Would the assertion reject
+another solution satisfying the request and existing contract? If so, test the
+observable outcome instead, unless the user specifically required that detail.
 For this offline repair, cover each distinct requested observable behavior, including
 preservation. Quote exact contiguous fragments of request, never boilerplate workflow
 instructions. Provide an observable Chinese expectation. Only link a test whose own
@@ -138,13 +155,13 @@ def extend_targets(request, prior, additions):
     return list(result.values())
 
 
-def link_results(targets, record, probes, attribution, required, contracts, index=None):
+def link_results(targets, record, probes, attribution, required, contracts, index=None, *, objections=(), confirmed=False):
     """Match only actual case identities. Keep all parameter variants and multiplicity."""
     by_method = {}
     failed = set()
     for case, state in record.get("cases", ()):
         path = record.get("case_files", {}).get(case)
-        symbol = case.partition("#")[0]
+        symbol = record.get("case_symbols", {}).get(case, case.partition("#")[0])
         method = symbol.rpartition(".")[-1]
         if path and symbol != "case" and len(symbol) < 180:
             hit = symbol, case, state
@@ -155,7 +172,8 @@ def link_results(targets, record, probes, attribution, required, contracts, inde
         if state in ("failure", "error"):
             failed.add(case)
     rows, linked, covered = [], set(), set()
-    locations, phases = {}, {}
+    locations = {case: {line} for case, line in record.get("assertion_lines", {}).items()}
+    phases = {}
     for issue in record.get("diagnostics", ()):
         case = issue.get("case")
         if case in failed:
@@ -169,6 +187,7 @@ def link_results(targets, record, probes, attribution, required, contracts, inde
                 if state in ("failure", "error"):
                     claims.setdefault(case, set()).add(target["quote"])
     origins = {x["case"]: x["kind"] for x in (attribution or {}).get("examples", ())}
+    scoped, sole = {}, {}
     for target in targets:
         seen, missing, red, counted = [], [], set(), set()
         anchors, unresolved, indirect = [], set(), []
@@ -176,7 +195,12 @@ def link_results(targets, record, probes, attribution, required, contracts, inde
             path, name = check["path"], check["test"]
             hits = by_method.get((path, name), [])
             if len({symbol for symbol, _, _ in hits}) != 1:
-                missing.append({"path": _clean(path), "test": _clean(name)})
+                item = {"path": _clean(path), "test": _clean(name)}
+                if hits and all(state == "pass" for _, _, state in hits):
+                    item.update(ambiguous_green=True, reason="同名用例均通过，仍需明确所属类")
+                    methods = required.setdefault(path, {})
+                    methods[name] = dict(Counter(methods.get(name, {})) | Counter(k for _, k, _ in hits))
+                missing.append(item)
                 continue
             site = index.resolve(check) if index is not None and path.endswith(".py") else None
             supplemental = (index is not None and check.get("assertion") == 0
@@ -184,7 +208,17 @@ def link_results(targets, record, probes, attribution, required, contracts, inde
             if supplemental:
                 indirect.append({"path": _clean(path), "test": _clean(name)})
             elif "assertion" in check and path.endswith(".py") and site is None:
-                missing.append({"path": _clean(path), "test": _clean(name), "reason": "断言无法定位"})
+                item = {"path": _clean(path), "test": _clean(name), "reason": "断言无法定位"}
+                # A bad citation in a separate, uniquely identified passing method
+                # cannot authorize a fix or discharge the goal. Preserve its actual
+                # cases even if the reviewer revises the citation on the next pass.
+                sites = index.sites(check) if index is not None else []
+                if (check["assertion"] > len(sites) and any(not s.get("inactive") for s in sites)
+                        and all(state == "pass" for _, _, state in hits)):
+                    item["unlocated_green"] = True
+                    methods = required.setdefault(path, {})
+                    methods[name] = dict(Counter(methods.get(name, {})) | Counter(k for _, k, _ in hits))
+                missing.append(item)
                 continue
             if site:
                 anchors.append({"path": path, "test": name, "line": site["line"],
@@ -212,12 +246,28 @@ def link_results(targets, record, probes, attribution, required, contracts, inde
                         if (site["line"] <= line <= site["end"]
                                 and sum(s["line"] <= line <= s["end"] for s in index.sites(check)) == 1):
                             red.add(case)
+                        elif (confirmed and path in probes and state == "failure"
+                              and site.get("guard_line") == line and not record.get("error")):
+                            # The independent probe explicitly failed on the call
+                            # producing this assertion's input. Never count a pass.
+                            red.add(case)
+                            anchors[-1]["guard_line"] = line
                         else:
                             unresolved.add(case)
                     elif site or supplemental or len(claims[case]) > 1:
                         unresolved.add(case)
                     else:
                         red.add(case)
+                    # A shared probe can reproduce an in-scope defect without
+                    # proving which individual output is wrong. A mismatched
+                    # explicit assertion or a duplicate identity cannot do so.
+                    if (objections and len(claims[case]) > 1 and path in probes and path.endswith(".py")
+                            and cause == {"assertion"} and len(lines) == counts[case] == 1):
+                        legacy = "assertion" not in check
+                        if legacy and (path, name) not in sole:
+                            sole[path, name] = sole_probe_check(probes[path], name)
+                        if (site and case in red) or (legacy and sole[path, name] in lines):
+                            scoped.setdefault(case, set()).add(target["quote"])
                 elif state != "pass":
                     missing.append({"path": _clean(path), "test": _clean(name)})
         unresolved.difference_update(red)
@@ -255,8 +305,10 @@ def link_results(targets, record, probes, attribution, required, contracts, inde
                      "passed": sum(state == "pass" for _, state in seen)})
     # Even outside a named goal, a demonstrated regression stays on this task.
     regressions = sorted(k for k in failed - linked if origins.get(k) == "regression")
-    unknown = sorted(failed - linked - set(regressions))
-    return {"targets": rows, "regressions": regressions, "unassigned": unknown,
+    remaining = failed - linked - set(regressions)
+    shared = sorted(k for k in remaining if len(scoped.get(k, ())) > 1 and scoped[k].intersection(objections))
+    return {"targets": rows, "regressions": regressions, "unassigned": sorted(remaining - set(shared)),
+            **({"shared_failures": shared} if shared else {}),
             "lost_cases": missing_cases(required, record),
             "unlinked_probes": sorted(probes.keys() - covered)}
 
@@ -289,6 +341,8 @@ def render_targets(receipt):
         rows.append(f"撤销关联 · {change['quote']} · {change['test']} · {change['reason']}（仍保留测试）")
     if receipt.get("regressions"):
         rows.append(f"本轮回归 · 留在原单 · {_clean(receipt['regressions'][0])}")
+    if shared := receipt.get("shared_failures"):
+        rows.append(f"多目标共同检查失败 {len(shared)} 项 · 仍属原需求，未归到单个目标 · {_clean(shared[0])}")
     if receipt.get("unassigned"):
         rows.append(f"失败与目标的关系待核实 · {_clean(receipt['unassigned'][0])}")
     if receipt.get("unlinked_probes"):

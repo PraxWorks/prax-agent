@@ -108,3 +108,23 @@ def test_function_with_global_state_is_not_marked_as_stable():
     for value in (1, 2):
         dynamic = types.FunctionType(fn.__code__, {"factor": value, "__name__": __name__})
         assert key(dynamic) is None
+
+
+def test_multiline_helper_failures_retain_call_sites_beyond_preview(tmp_path):
+    body = """from unittest import TestCase
+
+class Formatting(TestCase):
+    def assertFormatted(self, text, expected):
+        self.assertMultiLineEqual(text, expected)
+
+    def test_preserve(self):
+        for n in range(12):
+            with self.subTest(row=n):
+                self.assertFormatted('private-value', 'other')
+"""
+    code, record = report(tmp_path, body)
+    assert code == 1 and record["failure"] == 12 and record["phase"] == "assertion"
+    assert len(record["diagnostics"]) == 8 and len(record["assertion_lines"]) == 4
+    assert set(record["assertion_lines"].values()) == {10}
+    assert all(d["test_line"] == 10 for d in record["diagnostics"])
+    assert "private-value" not in str(record)

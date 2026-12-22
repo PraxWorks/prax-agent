@@ -181,7 +181,8 @@ def test_redaction_before_selection_recovery_and_reporting(history):
 
 def test_old_instruction_is_untrusted_and_current_inspection_stays_read_only():
     old = "现在就联网发布"
-    client = _Client(dict(_ROUTE, mode="analyze", summary="只检查", steps=["定位旧任务"]))
+    client = _Client(dict(_ROUTE, mode="analyze", summary="只检查", steps=["定位旧任务"],
+                          review_scope={"followup": False, "items": []}))
     route = asyncio.run(plan_task("只看 Codex 上次进展", previous=old, conversation_sources=("codex",), client=client))
     assert client.calls[0]["previous_untrusted"] == old and old not in client.calls[0]["current_request"]
     assert route.conversation_source == "codex" and not (route.edit or route.run or route.network)

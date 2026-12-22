@@ -338,6 +338,16 @@ class WorkspaceGuard:
     def __call__(self) -> VerifyResult:
         return self.check()
 
+    def edit_notice(self) -> str:
+        """Flag ownership risk before editing, without exposing paths or guessing ownership."""
+        snap = self._before
+        if snap is None:
+            return self._reason or "未能记录初始 Git 状态，改动归属待核对。"
+        count = len(snap.staged.keys() | snap.work.keys())
+        if not count:
+            return ""
+        return f"开工前已有 {count} 个文件变动。写入前先核对相关差异，避免覆盖其他工作。"
+
     def export_baseline(self):
         """Keep original ownership across offline resumes, without file bodies."""
         snap = self._before

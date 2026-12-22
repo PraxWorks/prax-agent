@@ -1,5 +1,6 @@
 """Offline release checks. Only the workflow's Node validation block is run."""
 
+import ast
 import json
 import os
 import shutil
@@ -28,40 +29,57 @@ def workflow():
     return yaml.load(source, Loader=yaml.BaseLoader)["jobs"]["publish"]["steps"]
 
 
-def test_beta_channels_and_delivery_requirements():
+def test_stable_channels_and_delivery_requirements():
     npm = package()
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
         "project"
     ]
-    assert "Development Status :: 4 - Beta" in project["classifiers"]
-    assert "Development Status :: 5 - Production/Stable" not in project["classifiers"]
+    assert "Development Status :: 4 - Beta" not in project["classifiers"]
+    assert "Development Status :: 5 - Production/Stable" in project["classifiers"]
+    module = ast.parse((ROOT / "src/prax/__init__.py").read_text(encoding="utf-8"))
+    version = next(
+        ast.literal_eval(stmt.value)
+        for stmt in module.body
+        if isinstance(stmt, ast.Assign)
+        and isinstance(stmt.targets[0], ast.Name)
+        and stmt.targets[0].id == "__version__"
+    )
+    assert project["version"] == npm["version"] == version
     assert "pytest>=9.0" in project["optional-dependencies"]["delivery"]
-    assert {"docs/work.md", "docs/conversation-handoff.md"} <= set(npm["files"])
-    assert npm["publishConfig"]["tag"] == "beta"
+    assert {
+        "docs/work.md",
+        "docs/conversation-handoff.md",
+        "docs/assets/work-architecture.svg",
+        "docs/assets/work-architecture.zh-CN.svg",
+    } <= set(npm["files"])
+    assert npm["publishConfig"]["tag"] == "latest"
     commands = [step["run"] for step in workflow() if "run" in step]
     assert [cmd for cmd in commands if "npm publish" in cmd] == [
-        "npm publish --tag beta"
+        "npm publish --tag latest"
     ]
-    assert commands[-1] == "npm publish --tag beta"
+    assert commands[-1] == "npm publish --tag latest"
 
 
 @pytest.mark.skipif(not NODE, reason="Requires Node.js")
 @pytest.mark.parametrize(
-    "event,ref,flag,channel,accept",
+    "event,ref,flag,channel,suffix,accept",
     [
-        ("release", "refs/tags/v{}", "true", "beta", True),
-        ("workflow_dispatch", "refs/tags/v{}", "", "beta", True),
-        ("release", "refs/tags/v{}", "false", "beta", False),
-        ("release", "refs/tags/v1.0.0", "true", "beta", False),
-        ("workflow_dispatch", "refs/heads/main", "", "beta", False),
-        ("release", "refs/tags/v{}", "true", "latest", False),
+        ("release", "refs/tags/v{}", "false", "latest", "", True),
+        ("workflow_dispatch", "refs/tags/v{}", "", "latest", "", True),
+        ("release", "refs/tags/v{}", "true", "latest", "", False),
+        ("release", "refs/tags/v1.0.0", "false", "latest", "", False),
+        ("workflow_dispatch", "refs/heads/main", "", "latest", "", False),
+        ("release", "refs/tags/v{}", "false", "beta", "", False),
+        ("release", "refs/tags/v{}", "false", "latest", "-beta.1", False),
+        ("workflow_dispatch", "refs/tags/v{}", "", "latest", "-rc.1", False),
     ],
 )
-def test_tag_guard(tmp_path, event, ref, flag, channel, accept):
+def test_tag_guard(tmp_path, event, ref, flag, channel, suffix, accept):
     npm = package()
     npm["publishConfig"]["tag"] = channel
+    npm["version"] += suffix
     (tmp_path / "package.json").write_text(json.dumps(npm), encoding="utf-8")
-    (step,) = [s for s in workflow() if s.get("name") == "Check beta release"]
+    (step,) = [s for s in workflow() if s.get("name") == "Check stable release"]
     command, *source, end = step["run"].strip().splitlines()
     assert command == "node <<'JS'" and end == "JS"
     result = subprocess.run(

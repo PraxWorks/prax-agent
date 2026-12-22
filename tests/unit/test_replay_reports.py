@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from prax.core.local_replay import EvidenceError, Suite, _reports, suite
+from prax.core.local_replay import EvidenceError, Suite, _maven_detail, _reports, suite
 
 
 def write(path, content):
@@ -128,3 +128,24 @@ def test_surefire_cannot_substitute_same_class_from_other_module(tmp_path):
     write_surefire(plan.reports[1], "bar.CountTest")
     with pytest.raises(EvidenceError, match="唯一"):
         _reports(plan, tmp_path, files)
+
+
+def test_partial_module_requires_a_real_failure_and_wholly_absent_module(tmp_path):
+    plan, files = maven_project(tmp_path)
+    write(plan.reports[0] / "TEST-foo.xml", '<testsuite><testcase classname="foo.CountTest" name="count">'
+          '<failure type="java.lang.AssertionError"/></testcase></testsuite>')
+    with pytest.raises(EvidenceError) as exc:
+        _reports(plan, tmp_path, files)
+    assert exc.value.partial is None  # a missing file in the failed module cannot be explained
+    write_surefire(plan.reports[0], "bar.CountTest")
+    with pytest.raises(EvidenceError, match="断言失败 1 项") as exc:
+        _reports(plan, tmp_path, files)
+    assert exc.value.partial["pass"] == 2
+    assert set(exc.value.partial["case_files"].values()) == set(files[:2])
+
+
+def test_maven_failure_detail_excludes_host_and_free_form_text():
+    detail = _maven_detail(b"[ERROR] dependency: org.example:lib:jar:1.1 (test) SECRET\n"
+                           b"[ERROR] dependency: https://user:password@localhost", "dependency")
+    assert detail == " · org.example:lib:jar:1.1"
+    assert _maven_detail(b"[ERROR] /private/user/App.java:[30,2] SECRET", "compile") == " · App.java:[30,2]"

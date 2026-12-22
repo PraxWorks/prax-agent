@@ -332,3 +332,62 @@ def test_linked_review_resumes_with_original_expectation_and_no_repeat_writer(pr
     result = deliver(gate(), worker, "instruction", resume=read_checkpoint(j, root))
     assert result.verified and judge.call_count == 1 and not worker.run.called
     assert j.result_for("acceptance")["targets"][0]["expect"] == "上限正常"
+
+
+@pytest.mark.parametrize("state", ["pass", "fail", "no_change", "unsafe", "late", "disconnect", "unrelated"])
+def test_handoff_is_only_a_candidate_never_a_verdict(prepared, state):
+    from prax.core.orchestrator_loop import ReviewHandoff, StepInterrupted
+    from prax.core.repair_policy import RepairPolicy
+    root, _, j, judge, run, make = prepared
+    gate = make()
+    t = [0.]
+    gate.policy = RepairPolicy(initial=1, ceiling=1, seconds=100, clock=lambda: t[0])
+    def writer(instruction, **kwargs):
+        assert gate.policy.handoff_at == 60
+        if state != "no_change":
+            (root / "limit.py").write_text("v = 5")
+        if state == "unsafe":
+            gate.structural = lambda: VerifyResult(False, "unsafe")
+        t[0] = 100 if state == "late" else 60
+        if state == "disconnect":
+            raise StepInterrupted("transport")
+        raise ReviewHandoff("own", {"other.py" if state == "unrelated" else str(root / "limit.py")})
+    run.side_effect = [(VerifyResult(state == "pass", "check"),
+                        {"cases": [("edge", "pass" if state == "pass" else "failure")]})]
+    outcome = deliver(gate, Mock(run=writer), "instruction")
+    assert gate.policy.handoff_at is None and gate.policy.deadline == 100
+    assert outcome.verified == (state == "pass")
+    if state in ("pass", "fail"):
+        assert j.result_for("review_handoff")["remaining"] == 40
+        assert j.result_for("step")["session_id"] == "own"
+        assert judge.call_count == run.call_count == 1
+        assert "test_edge.py" in run.call_args.args[3]
+    else:
+        assert not j.result_for("review_handoff")
+        assert not judge.called and not run.called
+
+
+def test_handoff_requires_fresh_changes_after_failed_review(prepared):
+    from prax.core.orchestrator_loop import ReviewHandoff
+    from prax.core.repair_policy import RepairPolicy
+    root, _, j, judge, run, make = prepared
+    gate = make()
+    t = [0.]
+    gate.policy = RepairPolicy(seconds=100, clock=lambda: t[0])
+    def worker(instruction, **kwargs):
+        if gate.attempt == 0:
+            (root / "limit.py").write_text("v = 4")
+            t[0] = 50
+            return StepResult("written")
+        assert gate.policy.handoff_at == 89
+        t[0] = 89
+        raise ReviewHandoff("own", {"limit.py"})
+    def replay(*args, **kwargs):
+        assert gate.policy.handoff_at is None
+        t[0] += 10
+        return VerifyResult(False, "boundary"), {"cases": [("edge", "failure")]}
+    run.side_effect = replay
+    outcome = deliver(gate, Mock(run=worker), "instruction")
+    assert not outcome.verified and not j.result_for("review_handoff")
+    assert j.result_for("execution_budget")["previous_review"] == 10
+    assert run.call_count == judge.call_count == 1

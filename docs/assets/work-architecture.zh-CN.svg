@@ -1,0 +1,608 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="882" viewBox="0 0 960 882" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">Prax Agent 从目标到交付</title>
+  <desc id="desc">用户明确目标和权限，Prax 规划，Codex 执行，Prax 独立复核并隔离复验。根据证据和授权决定交付、返修或暂停。</desc>
+  <style>text{font-family:"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}.cli{font-family:Menlo,Consolas,monospace}</style>
+  <defs>
+    <marker id="loop" markerWidth="10" markerHeight="9" refX="9" refY="4.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 9">
+    <path d="M0 0L10 4.5L0 9L1.8 4.5Z" fill="#8852D9" stroke="none" stroke-width="1" opacity="1"/>
+    </marker>
+    <marker id="flow" markerWidth="10" markerHeight="9" refX="9" refY="4.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 9">
+    <path d="M0 0L10 4.5L0 9L1.8 4.5Z" fill="#3971D6" stroke="none" stroke-width="1" opacity="1"/>
+    </marker>
+    <linearGradient id="face0" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#7FCBFF" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#1D64FA" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#153CAC" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="lit0" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#E2EFFF" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#7FCBFF" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="soft0" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#7FCBFF" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#1D64FA" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="row0" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0.0" stop-color="#E2EFFF" stop-opacity="1"/>
+      <stop offset="0.333" stop-color="#E2EFFF" stop-opacity="0.61"/>
+      <stop offset="0.667" stop-color="#FCFDFF" stop-opacity="0.96"/>
+      <stop offset="1.0" stop-color="#ffffff" stop-opacity="1"/>
+    </linearGradient>
+    <radialGradient id="shade0">
+      <stop offset="0.0" stop-color="#153CAC" stop-opacity="0.32"/>
+      <stop offset="0.5" stop-color="#1A59D0" stop-opacity="0.09"/>
+      <stop offset="1.0" stop-color="#1A59D0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="face1" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#6EE6BF" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#0EB68E" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#036456" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="lit1" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#DEF8F0" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#6EE6BF" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="soft1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#6EE6BF" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#0EB68E" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="row1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0.0" stop-color="#DEF8F0" stop-opacity="1"/>
+      <stop offset="0.333" stop-color="#DEF8F0" stop-opacity="0.61"/>
+      <stop offset="0.667" stop-color="#FCFDFF" stop-opacity="0.96"/>
+      <stop offset="1.0" stop-color="#ffffff" stop-opacity="1"/>
+    </linearGradient>
+    <radialGradient id="shade1">
+      <stop offset="0.0" stop-color="#036456" stop-opacity="0.32"/>
+      <stop offset="0.5" stop-color="#07765F" stop-opacity="0.09"/>
+      <stop offset="1.0" stop-color="#07765F" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="face2" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#FFCE6D" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#FF882A" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#C34A12" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="lit2" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#FFF0D7" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#FFCE6D" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="soft2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#FFCE6D" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#FF882A" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="row2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0.0" stop-color="#FFF0D7" stop-opacity="1"/>
+      <stop offset="0.333" stop-color="#FFF0D7" stop-opacity="0.61"/>
+      <stop offset="0.667" stop-color="#FCFDFF" stop-opacity="0.96"/>
+      <stop offset="1.0" stop-color="#ffffff" stop-opacity="1"/>
+    </linearGradient>
+    <radialGradient id="shade2">
+      <stop offset="0.0" stop-color="#C34A12" stop-opacity="0.32"/>
+      <stop offset="0.5" stop-color="#AE4C0B" stop-opacity="0.09"/>
+      <stop offset="1.0" stop-color="#AE4C0B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="face3" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#CC9AFF" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#9258F4" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#5424B4" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="lit3" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#F0E8FF" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#CC9AFF" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="soft3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#CC9AFF" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#9258F4" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="row3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0.0" stop-color="#F0E8FF" stop-opacity="1"/>
+      <stop offset="0.333" stop-color="#F0E8FF" stop-opacity="0.61"/>
+      <stop offset="0.667" stop-color="#FCFDFF" stop-opacity="0.96"/>
+      <stop offset="1.0" stop-color="#ffffff" stop-opacity="1"/>
+    </linearGradient>
+    <radialGradient id="shade3">
+      <stop offset="0.0" stop-color="#5424B4" stop-opacity="0.32"/>
+      <stop offset="0.5" stop-color="#7134C7" stop-opacity="0.09"/>
+      <stop offset="1.0" stop-color="#7134C7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="face4" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#5CE6E5" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#0CB6C8" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#005389" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="lit4" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#DCF6F8" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#5CE6E5" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="soft4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.0" stop-color="#5CE6E5" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#0CB6C8" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="row4" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0.0" stop-color="#DCF6F8" stop-opacity="1"/>
+      <stop offset="0.333" stop-color="#DCF6F8" stop-opacity="0.61"/>
+      <stop offset="0.667" stop-color="#FCFDFF" stop-opacity="0.96"/>
+      <stop offset="1.0" stop-color="#ffffff" stop-opacity="1"/>
+    </linearGradient>
+    <radialGradient id="shade4">
+      <stop offset="0.0" stop-color="#005389" stop-opacity="0.32"/>
+      <stop offset="0.5" stop-color="#006F85" stop-opacity="0.09"/>
+      <stop offset="1.0" stop-color="#006F85" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="card" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#F5F9FF" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#D7E5FD" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0.25">
+      <stop offset="0.0" stop-color="#7894B8" stop-opacity="1"/>
+      <stop offset="0.333" stop-color="#E2ECFC" stop-opacity="1"/>
+      <stop offset="0.667" stop-color="#91ABCD" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#5879A6" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#FCFFFF" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#BFEAFF" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#769FFB" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="night" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#354B7E" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#1B2B52" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#101C3A" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#1F386C" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#12264F" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#0F1E40" stop-opacity="1"/>
+    </linearGradient>
+    <radialGradient id="spark">
+      <stop offset="0.0" stop-color="#CCE4FF" stop-opacity="0.75"/>
+      <stop offset="0.5" stop-color="#89CCFF" stop-opacity="0.17"/>
+      <stop offset="1.0" stop-color="#739EFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="veil" x1="0.12" y1="0" x2="0.78" y2="1">
+      <stop offset="0.0" stop-color="#ffffff" stop-opacity="0.48"/>
+      <stop offset="1.0" stop-color="#ffffff" stop-opacity="0.04"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop offset="0.0" stop-color="#244E8C" stop-opacity="0.17"/>
+      <stop offset="1.0" stop-color="#244E8C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="header" x1="0" y1="0" x2="0.9" y2="0.5">
+      <stop offset="0.0" stop-color="#2C50E2" stop-opacity="1"/>
+      <stop offset="0.5" stop-color="#3981FF" stop-opacity="1"/>
+      <stop offset="1.0" stop-color="#769AFF" stop-opacity="1"/>
+    </linearGradient>
+    <radialGradient id="aurora">
+      <stop offset="0.0" stop-color="#4B87FF" stop-opacity="0.45"/>
+      <stop offset="1.0" stop-color="#2E69FE" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+    <rect x="1" y="1" width="958" height="880" rx="20" fill="#F9FBFF" stroke="#DAE2EF" stroke-width="1" opacity="1"/>
+    <text x="26" y="56" text-anchor="start" font-size="37" fill="#174CC6" font-weight="750">Prax Agent</text>
+    <path d="M246 27L235 60" fill="none" stroke="#9FB7E1" stroke-width="2" opacity="1"/>
+    <text x="266" y="56" text-anchor="start" font-size="32" fill="#142345" font-weight="600">从目标到交付</text>
+    <text x="750" y="49" text-anchor="end" font-size="14.8" fill="#536C95" font-weight="650" letter-spacing="1.1">2.1.0</text>
+    <rect x="770" y="24" width="166" height="39" rx="10" fill="url(#night)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M786 36L794 43L786 50M797 51H805" fill="none" stroke="#9EDCFF" stroke-width="2.5" opacity="1"/>
+    <text x="815" y="49" text-anchor="start" font-size="18" fill="#ffffff" font-weight="500" class="cli">prax work</text>
+  <!-- 目标与授权 -->
+    <rect x="24" y="90" width="586" height="101" rx="15" fill="#183664" stroke="none" stroke-width="1" opacity="0.045"/>
+    <rect x="24" y="87" width="586" height="101" rx="15" fill="url(#row0)" stroke="#D9E1ED" stroke-width="1.1" opacity="1"/>
+    <rect x="39" y="120" width="34" height="36" rx="10" fill="#153CAC" stroke="none" stroke-width="1" opacity="0.24"/>
+    <rect x="39" y="118" width="34" height="36" rx="10" fill="url(#face0)" stroke="none" stroke-width="1" opacity="1"/>
+    <text x="56" y="144" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">1</text>
+    <text x="85" y="133" text-anchor="start" font-size="21.5" fill="#142345" font-weight="700">目标与授权</text>
+    <text x="86" y="158" text-anchor="start" font-size="16.5" fill="#1A59D0" font-weight="600">用户</text>
+    <path d="M209 107v61" fill="none" stroke="#A7CAFA" stroke-width="1.1" opacity="1"/>
+  <g transform="translate(249 94) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade0)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="rotate(-7 30 31)">
+  <g transform="translate(0 3)">
+    <path d="M16 8H39Q50 8 50 19V32Q50 42 39 42H26L13 51L14 42Q4 41 4 32V19Q4 8 16 8Z" fill="#153CAC" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <path d="M16 8H39Q50 8 50 19V32Q50 42 39 42H26L13 51L14 42Q4 41 4 32V19Q4 8 16 8Z" fill="url(#face0)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M7 17Q9 9 18 9H38" fill="none" stroke="#ffffff" stroke-width="1.6" opacity="0.65"/>
+    <path d="M14 19H38M14 26H30" fill="none" stroke="#ffffff" stroke-width="3.6" opacity="1"/>
+  </g>
+  <g transform="rotate(6 43 44)">
+  <g transform="translate(0 2)">
+    <path d="M35 32H52Q61 32 61 41V45Q61 53 53 54L54 60L45 54H35Q26 54 26 45V40Q26 32 35 32Z" fill="#82B6F2" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <path d="M35 32H52Q61 32 61 41V45Q61 53 53 54L54 60L45 54H35Q26 54 26 45V40Q26 32 35 32Z" fill="url(#card)" stroke="#ffffff" stroke-width="1.4" opacity="1"/>
+    <circle cx="36" cy="43" r="2.15" fill="#1D64FA" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="43" cy="43" r="2.15" fill="#1D64FA" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="50" cy="43" r="2.15" fill="#1D64FA" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+  </g>
+    <text x="276" y="172" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">描述问题</text>
+  <g transform="translate(381 94) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade0)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M17 34V20C17 -1 47 -1 47 20V31" fill="none" stroke="#54719E" stroke-width="8.7" opacity="1"/>
+    <path d="M17 34V20C17 -1 47 -1 47 20V31" fill="none" stroke="url(#steel)" stroke-width="7.1" opacity="1"/>
+    <path d="M15 24V19Q16 5 31 5" fill="none" stroke="#ffffff" stroke-width="1.7" opacity="0.92"/>
+    <rect x="8" y="26" width="48" height="33" rx="9" fill="#153CAC" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="8" y="23" width="48" height="33" rx="9" fill="url(#face0)" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="10" y="24.5" width="44" height="30" rx="7" fill="none" stroke="#ffffff" stroke-width="1" opacity="0.34"/>
+    <path d="M9 36V32Q9 24 17 24H46L14 55Q9 53 9 49Z" fill="url(#veil)" stroke="none" stroke-width="1" opacity="0.6"/>
+    <circle cx="32" cy="36" r="5.8" fill="#153CAC" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M32 39v8" fill="none" stroke="#153CAC" stroke-width="5.7" opacity="1"/>
+    <circle cx="32" cy="37" r="5.1" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M32 39v8" fill="none" stroke="#ffffff" stroke-width="4.9" opacity="1"/>
+  </g>
+    <text x="408" y="172" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">限定权限</text>
+  <g transform="translate(513 94) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade0)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="matrix(.95 -.12 0 1 1 4)">
+    <circle cx="34" cy="33" r="25" fill="#153CAC" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="30" cy="32" r="25" fill="url(#face0)" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="30" cy="32" r="19.5" fill="url(#card)" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="30" cy="32" r="14" fill="url(#face0)" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="30" cy="32" r="8" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="30" cy="32" r="4.1" fill="#1D64FA" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <path d="M30 33L54 9" fill="none" stroke="#153CAC" stroke-width="4.8" opacity="1"/>
+    <path d="M31 32L53 10" fill="none" stroke="#7AABFF" stroke-width="2.2" opacity="1"/>
+    <path d="M43 20L43 12L54 2L54 10L62 10L52 20Z" fill="url(#soft0)" stroke="#1A59D0" stroke-width="1" opacity="1"/>
+    <path d="M43 20L54 10" fill="none" stroke="#1A59D0" stroke-width="1.6" opacity="1"/>
+  </g>
+    <text x="540" y="172" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">明确验收条件</text>
+    <path d="M317 189v22" fill="none" stroke="#3971D6" stroke-width="2.25" marker-end="url(#flow)"/>
+  <!-- 任务规划 -->
+    <rect x="24" y="215" width="586" height="101" rx="15" fill="#183664" stroke="none" stroke-width="1" opacity="0.045"/>
+    <rect x="24" y="212" width="586" height="101" rx="15" fill="url(#row1)" stroke="#D9E1ED" stroke-width="1.1" opacity="1"/>
+    <rect x="39" y="245" width="34" height="36" rx="10" fill="#036456" stroke="none" stroke-width="1" opacity="0.24"/>
+    <rect x="39" y="243" width="34" height="36" rx="10" fill="url(#face1)" stroke="none" stroke-width="1" opacity="1"/>
+    <text x="56" y="269" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">2</text>
+    <text x="85" y="258" text-anchor="start" font-size="21.5" fill="#142345" font-weight="700">任务规划</text>
+    <text x="86" y="283" text-anchor="start" font-size="16.5" fill="#07765F" font-weight="600">Prax</text>
+    <path d="M209 232v61" fill="none" stroke="#A4E0CF" stroke-width="1.1" opacity="1"/>
+  <g transform="translate(249 219) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade1)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="rotate(-9 31 32)">
+    <circle cx="32" cy="33" r="23" fill="#036456" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="32" cy="30" r="23" fill="url(#face1)" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="32" cy="30" r="19.5" fill="url(#card)" stroke="#ffffff" stroke-width="1.3" opacity="1"/>
+  <g transform="rotate(0 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+  <g transform="rotate(30 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+  <g transform="rotate(60 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+  <g transform="rotate(90 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+  <g transform="rotate(120 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+  <g transform="rotate(150 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+  <g transform="rotate(180 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+  <g transform="rotate(210 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+  <g transform="rotate(240 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+  <g transform="rotate(270 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+  <g transform="rotate(300 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+  <g transform="rotate(330 32 30)">
+    <path d="M32 13V15" fill="none" stroke="#07765F" stroke-width="1.7" opacity="0.6"/>
+  </g>
+    <path d="M32 19V30L41 35" fill="none" stroke="#036456" stroke-width="3.4" opacity="1"/>
+    <circle cx="32" cy="30" r="2.6" fill="#0EB68E" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <path d="M5 32C4 52 29 67 49 52" fill="none" stroke="#0EB68E" stroke-width="4.4" opacity="1"/>
+    <path d="M41 51L55 47L51 60Z" fill="url(#face1)" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <text x="276" y="297" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">检索项目历史</text>
+  <g transform="translate(381 219) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade1)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="rotate(7 30 31)">
+    <rect x="11" y="7" width="43" height="53" rx="7" fill="#036456" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="10" y="5" width="43" height="53" rx="7" fill="url(#face1)" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="15" y="10" width="33" height="43" rx="4" fill="url(#card)" stroke="#ffffff" stroke-width="1" opacity="1"/>
+    <rect x="21" y="5" width="21" height="8" rx="3" fill="#036456" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="21" y="3" width="21" height="8" rx="3" fill="url(#steel)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="translate(0 0)">
+    <path d="M19 21l2.4 2.4L26 18" fill="none" stroke="#0EB68E" stroke-width="2.8" opacity="1"/>
+    <path d="M31 21H43" fill="none" stroke="#546988" stroke-width="2.6" opacity="1"/>
+  </g>
+  <g transform="translate(0 10)">
+    <path d="M19 21l2.4 2.4L26 18" fill="none" stroke="#0EB68E" stroke-width="2.8" opacity="1"/>
+    <path d="M31 21H43" fill="none" stroke="#546988" stroke-width="2.6" opacity="1"/>
+  </g>
+  <g transform="translate(0 20)">
+    <path d="M19 21l2.4 2.4L26 18" fill="none" stroke="#0EB68E" stroke-width="2.8" opacity="1"/>
+    <path d="M31 21H43" fill="none" stroke="#546988" stroke-width="2.6" opacity="1"/>
+  </g>
+  </g>
+  </g>
+    <text x="408" y="297" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">拆解任务</text>
+  <g transform="translate(513 219) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade1)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="translate(0 24)">
+  <g transform="translate(0 4)">
+    <path d="M5 18L29 6Q32 4 35 6L59 18Q63 20 59 22L35 34Q32 36 29 34L5 22Q1 20 5 18Z" fill="#036456" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <path d="M5 18L29 6Q32 4 35 6L59 18Q63 20 59 22L35 34Q32 36 29 34L5 22Q1 20 5 18Z" fill="url(#face1)" stroke="#ffffff" stroke-width="1.35" opacity="1"/>
+  </g>
+  <g transform="translate(0 11)">
+  <g transform="translate(0 4)">
+    <path d="M5 18L29 6Q32 4 35 6L59 18Q63 20 59 22L35 34Q32 36 29 34L5 22Q1 20 5 18Z" fill="#036456" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <path d="M5 18L29 6Q32 4 35 6L59 18Q63 20 59 22L35 34Q32 36 29 34L5 22Q1 20 5 18Z" fill="url(#face1)" stroke="#ffffff" stroke-width="1.35" opacity="1"/>
+  </g>
+  <g transform="translate(0 -2)">
+  <g transform="translate(0 4)">
+    <path d="M5 18L29 6Q32 4 35 6L59 18Q63 20 59 22L35 34Q32 36 29 34L5 22Q1 20 5 18Z" fill="#036456" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <path d="M5 18L29 6Q32 4 35 6L59 18Q63 20 59 22L35 34Q32 36 29 34L5 22Q1 20 5 18Z" fill="url(#soft1)" stroke="#ffffff" stroke-width="1.35" opacity="1"/>
+    <path d="M22 20L29 24L43 16" fill="none" stroke="#ffffff" stroke-width="3.6" opacity="1"/>
+  </g>
+  </g>
+    <text x="540" y="297" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">记录改前状态</text>
+    <path d="M317 314v22" fill="none" stroke="#3971D6" stroke-width="2.25" marker-end="url(#flow)"/>
+  <!-- 代码执行 -->
+    <rect x="24" y="340" width="586" height="101" rx="15" fill="#183664" stroke="none" stroke-width="1" opacity="0.045"/>
+    <rect x="24" y="337" width="586" height="101" rx="15" fill="url(#row2)" stroke="#D9E1ED" stroke-width="1.1" opacity="1"/>
+    <rect x="39" y="370" width="34" height="36" rx="10" fill="#C34A12" stroke="none" stroke-width="1" opacity="0.24"/>
+    <rect x="39" y="368" width="34" height="36" rx="10" fill="url(#face2)" stroke="none" stroke-width="1" opacity="1"/>
+    <text x="56" y="394" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">3</text>
+    <text x="85" y="383" text-anchor="start" font-size="21.5" fill="#142345" font-weight="700">代码执行</text>
+    <text x="86" y="408" text-anchor="start" font-size="16.5" fill="#AE4C0B" font-weight="600">Codex</text>
+    <path d="M209 357v61" fill="none" stroke="#F5CEA3" stroke-width="1.1" opacity="1"/>
+  <g transform="translate(249 344) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade2)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M26 13L19 5M38 13L45 5" fill="none" stroke="#142345" stroke-width="3.5" opacity="1"/>
+    <circle cx="32" cy="19" r="11" fill="url(#night)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="translate(0 0)">
+    <path d="M17 27L9 24L5 17M16 37H5M17 47L9 50L6 57" fill="none" stroke="#142345" stroke-width="3.8" opacity="1"/>
+  </g>
+  <g transform="translate(64 0) scale(-1 1)">
+    <path d="M17 27L9 24L5 17M16 37H5M17 47L9 50L6 57" fill="none" stroke="#142345" stroke-width="3.8" opacity="1"/>
+  </g>
+    <rect x="12" y="18" width="40" height="40" rx="18" fill="url(#night)" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="12" y="17" width="40" height="38" rx="17" fill="url(#face2)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M32 28V56" fill="none" stroke="#C34A12" stroke-width="3.4" opacity="1"/>
+    <path d="M20 23Q28 17 39 21" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.6"/>
+    <circle cx="22" cy="34" r="3.2" fill="#142345" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="42" cy="34" r="3.2" fill="#142345" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="22" cy="45" r="3.2" fill="#142345" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="42" cy="45" r="3.2" fill="#142345" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <text x="276" y="422" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">复现问题</text>
+  <g transform="translate(381 344) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade2)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="rotate(-5 32 32)">
+    <rect x="3" y="13" width="58" height="43" rx="7" fill="#C34A12" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="3" y="10" width="58" height="43" rx="7" fill="url(#face2)" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="6" y="21" width="52" height="29" rx="4" fill="url(#card)" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="10" cy="15.5" r="1.5" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="15" cy="15.5" r="1.5" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="20" cy="15.5" r="1.5" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M22 29L14 35L22 41M42 29L50 35L42 41" fill="none" stroke="#142345" stroke-width="3.4" opacity="1"/>
+    <path d="M35 26L29 44" fill="none" stroke="#FF882A" stroke-width="3.8" opacity="1"/>
+  </g>
+  </g>
+    <text x="408" y="422" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">修改代码</text>
+  <g transform="translate(513 344) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade2)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="rotate(5 32 32)">
+    <rect x="3" y="12" width="58" height="44" rx="7" fill="#101831" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="3" y="9" width="58" height="44" rx="7" fill="url(#night)" stroke="#6B83A4" stroke-width="1.1" opacity="1"/>
+    <path d="M5 20H59" fill="none" stroke="#637496" stroke-width="1" opacity="0.7"/>
+    <circle cx="10.0" cy="15" r="1.7" fill="#FF882A" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="15.5" cy="15" r="1.7" fill="#FFCE6D" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="21.0" cy="15" r="1.7" fill="#8F9EC0" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M15 28L24 36L15 44" fill="none" stroke="#FFCE6D" stroke-width="4.5" opacity="1"/>
+    <path d="M29 44H44" fill="none" stroke="#ffffff" stroke-width="3.8" opacity="1"/>
+  </g>
+  </g>
+    <text x="540" y="422" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">补测试并自测</text>
+    <path d="M317 439v22" fill="none" stroke="#3971D6" stroke-width="2.25" marker-end="url(#flow)"/>
+  <!-- 独立复核 -->
+    <rect x="24" y="465" width="586" height="101" rx="15" fill="#183664" stroke="none" stroke-width="1" opacity="0.045"/>
+    <rect x="24" y="462" width="586" height="101" rx="15" fill="url(#row3)" stroke="#D9E1ED" stroke-width="1.1" opacity="1"/>
+    <rect x="39" y="495" width="34" height="36" rx="10" fill="#5424B4" stroke="none" stroke-width="1" opacity="0.24"/>
+    <rect x="39" y="493" width="34" height="36" rx="10" fill="url(#face3)" stroke="none" stroke-width="1" opacity="1"/>
+    <text x="56" y="519" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">4</text>
+    <text x="85" y="508" text-anchor="start" font-size="21.5" fill="#142345" font-weight="700">独立复核</text>
+    <text x="86" y="533" text-anchor="start" font-size="16.5" fill="#7134C7" font-weight="600">Prax</text>
+    <path d="M209 482v61" fill="none" stroke="#D9BFF9" stroke-width="1.1" opacity="1"/>
+  <g transform="translate(249 469) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade3)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="rotate(-7 29 34)">
+    <rect x="11" y="8" width="38" height="50" rx="6" fill="#5424B4" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="11" y="6" width="38" height="50" rx="6" fill="url(#face3)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M13 10Q13 6 18 6H36L49 20V50Q49 55 44 55H18Q13 55 13 50Z" fill="url(#card)" stroke="#BAACE8" stroke-width="1" opacity="1"/>
+    <path d="M36 6L49 20H40Q36 20 36 16Z" fill="url(#soft3)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M20 20H29M20 27H40M20 34H34M20 41H29" fill="none" stroke="#746294" stroke-width="2.8" opacity="1"/>
+  </g>
+    <circle cx="45" cy="44" r="14" fill="#5424B4" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="45" cy="42" r="14" fill="url(#face3)" stroke="#ffffff" stroke-width="1.4" opacity="1"/>
+    <path d="M38 42L43 47L52 37" fill="none" stroke="#ffffff" stroke-width="3.6" opacity="1"/>
+  </g>
+    <text x="276" y="547" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">对照原始目标</text>
+  <g transform="translate(381 469) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade3)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M41 41L55 55" fill="none" stroke="#5424B4" stroke-width="11" opacity="1"/>
+    <path d="M41 40L55 54" fill="none" stroke="url(#soft3)" stroke-width="9" opacity="1"/>
+    <path d="M46 43L55 52" fill="none" stroke="#ffffff" stroke-width="1.7" opacity="0.55"/>
+    <circle cx="26" cy="27" r="21" fill="#5424B4" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="26" cy="24" r="21" fill="url(#face3)" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="26" cy="24" r="16" fill="url(#lit3)" stroke="#ffffff" stroke-width="1.4" opacity="1"/>
+    <path d="M14 21Q17 13 23 13" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="1"/>
+    <path d="M18 25L24 31L34 20" fill="none" stroke="#5424B4" stroke-width="3.6" opacity="1"/>
+  </g>
+    <text x="408" y="547" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">检查测试断言</text>
+  <g transform="translate(513 469) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade3)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="translate(0 2)">
+    <path d="M23 8H41V26L56 49Q60 57 51 57H13Q4 57 8 49L23 26Z" fill="#5424B4" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <path d="M23 8H41V26L56 49Q60 57 51 57H13Q4 57 8 49L23 26Z" fill="url(#lit3)" stroke="#AE8BEA" stroke-width="2" opacity="1"/>
+    <path d="M21 34C36 25 39 41 46 36L54 50Q55 54 50 54H14Q8 54 12 49Z" fill="url(#face3)" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="19" y="4" width="26" height="7" rx="3" fill="url(#face3)" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="24" cy="43" r="3" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="37" cy="48" r="2.2" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="32" cy="28" r="2.5" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="38" cy="19" r="2" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M26 14V26L17 41" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.8"/>
+  </g>
+    <text x="540" y="547" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">按需补充反例</text>
+    <path d="M317 564v22" fill="none" stroke="#3971D6" stroke-width="2.25" marker-end="url(#flow)"/>
+  <!-- 隔离复验 -->
+    <rect x="24" y="590" width="586" height="101" rx="15" fill="#183664" stroke="none" stroke-width="1" opacity="0.045"/>
+    <rect x="24" y="587" width="586" height="101" rx="15" fill="url(#row4)" stroke="#D9E1ED" stroke-width="1.1" opacity="1"/>
+    <rect x="39" y="620" width="34" height="36" rx="10" fill="#005389" stroke="none" stroke-width="1" opacity="0.24"/>
+    <rect x="39" y="618" width="34" height="36" rx="10" fill="url(#face4)" stroke="none" stroke-width="1" opacity="1"/>
+    <text x="56" y="644" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">5</text>
+    <text x="85" y="633" text-anchor="start" font-size="21.5" fill="#142345" font-weight="700">隔离复验</text>
+    <text x="86" y="658" text-anchor="start" font-size="16.5" fill="#006F85" font-weight="600">Prax</text>
+    <path d="M209 607v61" fill="none" stroke="#98DBE8" stroke-width="1.1" opacity="1"/>
+  <g transform="translate(249 594) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade4)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M5 17L32 4L59 17V46L32 60L5 46Z" fill="url(#face4)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M5 17L32 4L59 17L32 31Z" fill="url(#lit4)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M32 31L59 17V46L32 60Z" fill="url(#face4)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M5 17L32 31L59 17M32 31V59" fill="none" stroke="#ffffff" stroke-width="1.25" opacity="0.9"/>
+    <path d="M17 11L23 8L49 22L49 33L43 36V25Z" fill="#008DA5" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M11 41L22 47" fill="none" stroke="#ffffff" stroke-width="2.7" opacity="0.88"/>
+  </g>
+    <text x="276" y="672" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">运行选定测试</text>
+  <g transform="translate(381 594) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade4)" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="5" y="7" width="28" height="37" rx="5" fill="url(#steel)" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="5" y="5" width="28" height="36" rx="5" fill="url(#card)" stroke="#98DBE8" stroke-width="1" opacity="1"/>
+    <path d="M11 13H25M11 19H20" fill="none" stroke="#577798" stroke-width="2.6" opacity="1"/>
+    <rect x="31" y="22" width="28" height="37" rx="5" fill="#005389" stroke="none" stroke-width="1" opacity="1"/>
+    <rect x="31" y="20" width="28" height="36" rx="5" fill="url(#face4)" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M37 41H53M37 47H48" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="1"/>
+    <path d="M22 29H49M42 22L49 29L42 36" fill="none" stroke="#ffffff" stroke-width="5.7" opacity="1"/>
+    <path d="M22 29H49M42 22L49 29L42 36" fill="none" stroke="#005389" stroke-width="3.2" opacity="1"/>
+    <path d="M28 49H8M15 42L8 49L15 56" fill="none" stroke="#006F85" stroke-width="3.4" opacity="1"/>
+  </g>
+    <text x="408" y="672" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">对比改前结果</text>
+  <g transform="translate(513 594) scale(0.84375)" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="32" cy="58" rx="29" ry="5" fill="url(#shade4)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="translate(0 2)">
+    <path d="M32 3Q45 11 57 12V28Q57 48 32 60Q7 48 7 28V12Q20 11 32 3Z" fill="#005389" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <path d="M32 3Q45 11 57 12V28Q57 48 32 60Q7 48 7 28V12Q20 11 32 3Z" fill="url(#face4)" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="translate(4 4) scale(.875)">
+    <path d="M32 3Q45 11 57 12V28Q57 48 32 60Q7 48 7 28V12Q20 11 32 3Z" fill="none" stroke="#ffffff" stroke-width="1.25" opacity="0.8"/>
+  </g>
+    <path d="M32 5Q44 12 56 13V28Q56 46 32 59Z" fill="#005389" stroke="none" stroke-width="1" opacity="0.21"/>
+    <path d="M20 31L28 39L45 22" fill="none" stroke="#005389" stroke-width="6.5" opacity="1"/>
+    <path d="M20 29L28 37L45 20" fill="none" stroke="#ffffff" stroke-width="5.8" opacity="1"/>
+  </g>
+    <text x="540" y="672" text-anchor="middle" font-size="16.5" fill="#213253" font-weight="500">排查回归问题</text>
+    <path d="M611 637H629Q648 637 648 618V406Q648 387 629 387H611" fill="none" stroke="#8852D9" stroke-width="2.25" stroke-dasharray="4 5" marker-end="url(#loop)"/>
+    <rect x="618" y="497" width="60" height="31" rx="9" fill="#F9FBFF" stroke="none" stroke-width="1" opacity="1"/>
+    <text x="648" y="518" text-anchor="middle" font-size="16" fill="#7335C6" font-weight="650">返修</text>
+    <rect x="686" y="87" width="250" height="601" rx="16" fill="url(#panel)" stroke="none" stroke-width="1" opacity="1"/>
+    <ellipse cx="827" cy="184" rx="107" ry="93" fill="url(#aurora)" stroke="none" stroke-width="1" opacity="0.5"/>
+    <text x="707" y="128" text-anchor="start" font-size="22" fill="#ffffff" font-weight="700">Prax 的三层职责</text>
+    <path d="M706 149H916" fill="none" stroke="#85AEF9" stroke-width="1" opacity="0.4"/>
+  <g transform="translate(707 166) scale(0.6875)" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="matrix(1 .17 0 1 0 -4)">
+    <rect x="6" y="5" width="57" height="45" rx="6" fill="#395BCA" stroke="#ADC5FF" stroke-width="1.35" opacity="1"/>
+    <rect x="2" y="8" width="57" height="45" rx="6" fill="url(#header)" stroke="#94C3FF" stroke-width="2" opacity="1"/>
+    <rect x="6" y="18" width="49" height="31" rx="3" fill="#152E60" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="11" cy="13" r="1.4" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="16" cy="13" r="1.4" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="21" cy="13" r="1.4" fill="#ffffff" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M15 26L23 33L15 40M29 40H42" fill="none" stroke="#ffffff" stroke-width="3.5" opacity="1"/>
+  </g>
+  </g>
+    <text x="706" y="234" text-anchor="start" font-size="20" fill="#ffffff" font-weight="650">环境运行时</text>
+    <text x="706" y="267" text-anchor="start" font-size="16" fill="#D3E2FF" font-weight="400">管理工作区、工具和权限。</text>
+    <text x="706" y="293" text-anchor="start" font-size="16" fill="#D3E2FF" font-weight="400">复验在隔离副本中进行。</text>
+    <path d="M706 327H916" fill="none" stroke="#A5C3FF" stroke-width="1" opacity="0.25"/>
+  <g transform="translate(707 344) scale(0.6875)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 12H59" fill="none" stroke="#5174BE" stroke-width="5.8" opacity="1"/>
+    <path d="M6 12H21" fill="none" stroke="#78CFFF" stroke-width="5.8" opacity="1"/>
+    <circle cx="21" cy="14" r="8" fill="#030E34" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="21" cy="12" r="8" fill="url(#card)" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="21" cy="12" r="4" fill="#346AEA" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M6 31H59" fill="none" stroke="#5174BE" stroke-width="5.8" opacity="1"/>
+    <path d="M6 31H45" fill="none" stroke="#78CFFF" stroke-width="5.8" opacity="1"/>
+    <circle cx="45" cy="33" r="8" fill="#030E34" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="45" cy="31" r="8" fill="url(#card)" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="45" cy="31" r="4" fill="#346AEA" stroke="none" stroke-width="1" opacity="1"/>
+    <path d="M6 50H59" fill="none" stroke="#5174BE" stroke-width="5.8" opacity="1"/>
+    <path d="M6 50H28" fill="none" stroke="#78CFFF" stroke-width="5.8" opacity="1"/>
+    <circle cx="28" cy="52" r="8" fill="#030E34" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="28" cy="50" r="8" fill="url(#card)" stroke="none" stroke-width="1" opacity="1"/>
+    <circle cx="28" cy="50" r="4" fill="#346AEA" stroke="none" stroke-width="1" opacity="1"/>
+  </g>
+    <text x="706" y="412" text-anchor="start" font-size="20" fill="#ffffff" font-weight="650">自适应自治控制器</text>
+    <text x="706" y="445" text-anchor="start" font-size="16" fill="#D3E2FF" font-weight="400">根据风险、授权和剩余时间，</text>
+    <text x="706" y="471" text-anchor="start" font-size="16" fill="#D3E2FF" font-weight="400">决定下一步行动。</text>
+    <path d="M706 505H916" fill="none" stroke="#A5C3FF" stroke-width="1" opacity="0.25"/>
+  <g transform="translate(707 522) scale(0.6875)" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(0 32)">
+    <path d="M6 11C6 1 58 1 58 11V19C58 31 6 31 6 19Z" fill="url(#header)" stroke="#95DFFF" stroke-width="1.2" opacity="1"/>
+    <ellipse cx="32" cy="11" rx="26" ry="7" fill="#68A3F7" stroke="#B8E4FF" stroke-width="1" opacity="1"/>
+    <path d="M13 19L17 20" fill="none" stroke="#ffffff" stroke-width="2.4" opacity="1"/>
+  </g>
+  <g transform="translate(0 16)">
+    <path d="M6 11C6 1 58 1 58 11V19C58 31 6 31 6 19Z" fill="url(#header)" stroke="#95DFFF" stroke-width="1.2" opacity="1"/>
+    <ellipse cx="32" cy="11" rx="26" ry="7" fill="#68A3F7" stroke="#B8E4FF" stroke-width="1" opacity="1"/>
+    <path d="M13 19L17 20" fill="none" stroke="#ffffff" stroke-width="2.4" opacity="1"/>
+  </g>
+  <g transform="translate(0 0)">
+    <path d="M6 11C6 1 58 1 58 11V19C58 31 6 31 6 19Z" fill="url(#header)" stroke="#95DFFF" stroke-width="1.2" opacity="1"/>
+    <ellipse cx="32" cy="11" rx="26" ry="7" fill="url(#glass)" stroke="#B8E4FF" stroke-width="1" opacity="1"/>
+    <path d="M13 19L17 20" fill="none" stroke="#ffffff" stroke-width="2.4" opacity="1"/>
+  </g>
+  </g>
+    <text x="706" y="590" text-anchor="start" font-size="20" fill="#ffffff" font-weight="650">证据层</text>
+    <text x="706" y="623" text-anchor="start" font-size="16" fill="#D3E2FF" font-weight="400">保留代码差异、测试结果</text>
+    <text x="706" y="649" text-anchor="start" font-size="16" fill="#D3E2FF" font-weight="400">和执行记录，供人复查。</text>
+    <text x="26" y="735" text-anchor="start" font-size="22" fill="#142345" font-weight="700">验收后怎么做？</text>
+    <path d="M629 728h30" fill="none" stroke="#3971D6" stroke-width="2.25" marker-end="url(#flow)"/>
+    <text x="668" y="733" text-anchor="start" font-size="15" fill="#425679" font-weight="500">任务流程</text>
+    <path d="M777 728h31" fill="none" stroke="#8852D9" stroke-width="2.25" stroke-dasharray="4 5" marker-end="url(#loop)"/>
+    <text x="817" y="733" text-anchor="start" font-size="15" fill="#425679" font-weight="500">返修与复验</text>
+    <rect x="24" y="753" width="912" height="110" rx="14" fill="#ffffff" stroke="#D7E0F0" stroke-width="1" opacity="1"/>
+    <circle cx="54" cy="780" r="14" fill="#DBF7EE" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="translate(54 780)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-6 0L-2 4L6 -5" fill="none" stroke="#00785B" stroke-width="2.8" opacity="1"/>
+  </g>
+    <text x="77" y="787" text-anchor="start" font-size="20" fill="#00785B" font-weight="700">交付改动</text>
+    <text x="41" y="817" text-anchor="start" font-size="16" fill="#344666" font-weight="400">复验通过，每项目标都有依据。</text>
+    <text x="41" y="842" text-anchor="start" font-size="16" fill="#344666" font-weight="400">列出改动和对应的测试结果。</text>
+    <path d="M328 770v76" fill="none" stroke="#DDE6F2" stroke-width="1.1" opacity="1"/>
+    <circle cx="358" cy="780" r="14" fill="#F2E9FF" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="translate(358 780)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-7 -1A7 7 0 0 1 5 -4L7 -2M7 -7V-2H2M7 1A7 7 0 0 1 -5 4L-7 2M-7 7V2H-2" fill="none" stroke="#6932C1" stroke-width="1.9" opacity="1"/>
+  </g>
+    <text x="381" y="787" text-anchor="start" font-size="20" fill="#6932C1" font-weight="700">返修并复验</text>
+    <text x="345" y="817" text-anchor="start" font-size="16" fill="#344666" font-weight="400">本次改动导致测试失败，</text>
+    <text x="345" y="842" text-anchor="start" font-size="16" fill="#344666" font-weight="400">且授权和预算允许继续。</text>
+    <path d="M632 770v76" fill="none" stroke="#DDE6F2" stroke-width="1.1" opacity="1"/>
+    <circle cx="662" cy="780" r="14" fill="#FFEBDD" stroke="none" stroke-width="1" opacity="1"/>
+  <g transform="translate(662 780)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-3 -5V5M3 -5V5" fill="none" stroke="#AD4218" stroke-width="2.8" opacity="1"/>
+  </g>
+    <text x="685" y="787" text-anchor="start" font-size="20" fill="#AD4218" font-weight="700">暂停并报告</text>
+    <text x="649" y="817" text-anchor="start" font-size="16" fill="#344666" font-weight="400">证据不足、改动冲突或预算耗尽。</text>
+    <text x="649" y="842" text-anchor="start" font-size="16" fill="#344666" font-weight="400">保留现场，说明未解决的问题。</text>
+</svg>

@@ -6,23 +6,15 @@ Prax Agent is an open-source harness for coding agents. Run `prax work` in a Git
 
 [简体中文](README.zh-CN.md) · [Workflow](#how-it-works) · [Quick start](#quick-start) · [Results](#evaluation) · [MIT](LICENSE)
 
-> **2.0 Beta is in active development. Version 1.0 is in maintenance.** You can still call models directly with `prax prompt` and `prax repl`. Prax Shift, one-shot verification, scheduling, notifications, skills, custom agents, MCP tools, memory, and writing workflows are also available in 2.0.
+> **2.1.0 is the stable release. Version 1.0 is in maintenance.** You can still call models directly with `prax prompt` and `prax repl`. Prax Shift, one-shot verification, scheduling, notifications, skills, custom agents, MCP tools, memory, and writing workflows are also available in 2.1.
 >
 > [1.0 docs](docs/v1/README.md) · [1.0 中文文档](docs/v1/README.zh-CN.md) · [Model setup](docs/v1/getting-started.md)
 
 ## How it works
 
-This is the `prax work` flow when you authorize code changes and offline tests.
+In this `prax work` example, you authorize code changes, offline verification, and follow-up fixes. Prax plans and verifies the work. Codex edits the code and runs its own tests.
 
-```mermaid
-flowchart LR
-    A[User goal and authorization] --> B[Prax gathers context and plans]
-    B --> C[Codex executes and self-tests]
-    C --> D[Prax independent review and isolated tests]
-    D -->|Goal backed by evidence| E[Deliver changes and acceptance results]
-    D -->|Repairable within scope| C
-    D -->|Insufficient evidence, conflict or budget exhausted| F[Preserve the scene and report]
-```
+![Prax Agent architecture. You set the goal and permissions. Prax plans, Codex implements, and Prax independently reviews and retests in an isolated copy. Evidence, scope and budget determine whether to deliver, retry or pause.](docs/assets/work-architecture.svg)
 
 **What makes the review independent?** Planning, execution, and review have separate contexts, even when they use the same model. The reviewer sees the goal and current code without the executor's self-assessment. Prax runs selected tests in an isolated copy and checks their assertions and results. If it detects that no tests ran or all were skipped, it cannot accept the run.
 
@@ -43,20 +35,24 @@ The [core principles](docs/CORE-PRINCIPLES.md) describe three layers. The Enviro
 
 ## Quick start
 
-Use **macOS, Git, Python 3.10+, and a signed-in Codex CLI**. We tested this example with Python 3.12 and pytest 9. Run `codex login` if needed. The default setup uses your existing sign-in and requires no separate Prax API key. The Beta CLI currently displays most prompts and reports in Chinese.
+Use **macOS, Git, Python 3.10+, and a signed-in Codex CLI**. We tested this example with Python 3.12 and pytest 9. Run `codex login` if needed. The default setup uses your existing sign-in and requires no separate Prax API key. The CLI currently displays most prompts and reports in Chinese.
 
-### 1. Install from the 2.0 Beta source tree
+### 1. Install Prax Agent 2.1.0
 
-Check that your source tree includes `src/prax/commands/work.py` before running these commands at its root. Version 1.0 lacks this entry point. If you have a wheel or npm archive, follow the [package instructions](docs/work.md#安装).
+For the npm install, you also need Node.js. In an empty directory, create a Python environment for the launcher and offline tests.
 
 ```bash
 python3 -m venv .venv-prax
 source .venv-prax/bin/activate
-python -m pip install '.[delivery]'
+npm install --prefix "$VIRTUAL_ENV" --ignore-scripts --no-audit --no-fund praxagent@2.1.0
+python -m pip install -r "$VIRTUAL_ENV/node_modules/praxagent/requirements.txt" 'pytest>=9'
+export PATH="$VIRTUAL_ENV/node_modules/.bin:$PATH"
 prax --version
 ```
 
-Expect `prax 2.0.0-beta.1`. Keep this environment active and install your project's test dependencies into it. Offline verification cannot download missing packages.
+Alternatively, activate a virtual environment in the 2.1.0 source tree and run `python -m pip install '.[delivery]'`, or [install the wheel](docs/work.md#安装) from the GitHub release.
+
+Expect `prax 2.1.0`. Keep this environment active and install your project's test dependencies into it. Offline verification cannot download missing packages.
 
 ### 2. Give Prax a task
 
@@ -177,7 +173,7 @@ Current priorities include finding counterexamples earlier, tracking individual 
 
 ## Documentation and contributing
 
-- **2.0 Beta** · [Setup and first task](docs/work.md) · [Patch approval](docs/delivery.md) · [Read-only investigation](docs/investigation.md) · [Session handoff](docs/conversation-handoff.md) · [Changelog](CHANGELOG.md)
+- **2.1.0** · [Setup and first task](docs/work.md) · [Patch approval](docs/delivery.md) · [Read-only investigation](docs/investigation.md) · [Session handoff](docs/conversation-handoff.md) · [Changelog](CHANGELOG.md)
 - **1.0 maintenance** · [Original documentation](docs/v1/README.md) · [Prax Shift (Claude or Codex)](docs/prax-shift-spec.md) · [One-shot verification](docs/verification-tasks.md) · [Codex project setup](docs/codex-project-install.md) · [Scheduling](docs/schedule.md) · [Weekly briefs](docs/brief.md)
 
 <details>

@@ -50,6 +50,7 @@ def test_no_link_or_non_git_directory(repos):
 
 async def plan(goal, **fields):
     data = {"mode": "analyze", "diagnosis": "none", "summary": "查参考项目",
+            "review_scope": {"followup": False, "items": []},
             "steps": ["核对"], "network": False, "conversation_source": "auto",
             "reference_project": "my-repo", "reference_material": "both", "local_instruction": ""}
     resp = LLMResponse([{"type": "text", "text": json.dumps({**data, **fields})}], stop_reason="end_turn")

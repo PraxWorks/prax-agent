@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import difflib
 import hashlib
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
-from .local_replay import EvidenceError, _read, test_kind
+from .local_replay import EvidenceError, _changed_production, _read, test_kind
 from .workspace_guard import _PRIVATE
 
 REVIEW_GUIDE = """
@@ -144,6 +144,14 @@ def packet(root, candidate, payload, inputs, *, standalone=False):
                  *payload.get("prior_tests", []), *changed, *payload.get("require_one_test_from", [])]
     important.extend(citation_candidates(candidate, payload.get("unresolved_citations", [])))
     focus = list(dict.fromkeys(p for p in important if p in candidate))
+    contract = not standalone and bool(payload.get("old_test_conflict"))
+    if contract:
+        # The contract request lists the old test, not the implementation.
+        # Supply the actual changes so the reviewer need not rediscover them.
+        changed = [p for p in candidate if candidate[p] != inputs.original.get(p)]
+        sources = _changed_production(candidate, changed)
+        known = set(focus)
+        focus.extend(p for p in sources.values() if p and p not in known and _public_path(p))
     if standalone:
         # An API-only reviewer cannot open files. Include explicitly named
         # inputs and corresponding source/test pairs from this snapshot.
@@ -157,11 +165,11 @@ def packet(root, candidate, payload, inputs, *, standalone=False):
         p = Path(name)
         if standalone and (any(part.startswith(".") for part in p.parts) or not _public_path(name)):
             continue
-        if p.name == "AGENTS.md" and (len(p.parts) == 1 or any(
-                d.is_relative_to(p.parent) for d in directories)):
-            nearby.append(name)
-        elif (standalone and p.suffix in (".py", ".java")
-              and p.stem.removeprefix("test_").removesuffix("_test").removesuffix("Test") in stems):
+        rules = p.name == "AGENTS.md" and (len(p.parts) == 1 or any(
+            d.is_relative_to(p.parent) for d in directories))
+        peer = (standalone and p.suffix in (".py", ".java")
+                and p.stem.removeprefix("test_").removesuffix("_test").removesuffix("Test") in stems)
+        if rules or peer:
             nearby.append(name)
         elif p.parent in directories and name not in focus:
             try:
@@ -172,6 +180,21 @@ def packet(root, candidate, payload, inputs, *, standalone=False):
     lookup = {}
     excerpts = {}
     budget = 30000
+    originals = {}
+    if contract:
+        # Leave the bulk of the packet for the new test and its production callers.
+        original_budget = 8000
+        for name in payload.get("original_tests_in_HEAD", ()):
+            if name not in focus or name not in inputs.original or not _public_path(name):
+                continue
+            try:
+                data = inputs.content(name)
+                if len(data) <= original_budget:
+                    originals[name] = data.decode("utf-8")
+                    original_budget -= len(data)
+                    budget -= len(data)
+            except (OSError, ValueError, EvidenceError, subprocess.SubprocessError):
+                continue  # This reviewer can still inspect HEAD directly.
     for path in dict.fromkeys([*focus, *nearby]):
         if len(lookup) >= 72:
             break
@@ -187,7 +210,6 @@ def packet(root, candidate, payload, inputs, *, standalone=False):
                 budget -= len(excerpts[key])
     result = {"file_index": lookup, "source_excerpts": excerpts}
     if standalone:
-        originals = {}
         for name in payload.get("original_tests_in_HEAD", ()):
             if name not in lookup.values() or name not in inputs.original:
                 raise EvidenceError("无法提供约定复核所需的原始测试")
@@ -196,8 +218,8 @@ def packet(root, candidate, payload, inputs, *, standalone=False):
                 raise EvidenceError("原始测试超出复核资料范围")
             originals[name] = data.decode("utf-8")
             budget -= len(data)
-        if originals:
-            result["original_test_contents"] = originals
+    if originals:
+        result["original_test_contents"] = originals
     return result
 
 
@@ -206,8 +228,7 @@ def bind_references(answer, index, files):
     def path(value):
         if value in files:
             return value
-        if value.startswith("./"):
-            value = value[2:]
+        value = value.removeprefix("./")
         for mark in (":", "#L"):
             before, sep, line = value.rpartition(mark)
             if sep and line.isascii() and line.isdigit() and before in files:

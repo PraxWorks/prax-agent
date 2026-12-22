@@ -1,19 +1,25 @@
 """A private, fail-closed resume point for a single authorized offline repair."""
 from __future__ import annotations
 
-from collections import Counter
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
+import time
+from collections import Counter
+from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from .baseline_diagnosis import OriginalInputs, git
 from .local_replay import EvidenceError, _read, test_kind
 from .orchestrator_loop import (
-    OrchestrationOutcome, OrchestratorLoop, StepInterrupted, VERIFY_FEATURE_FAIL,
+    VERIFY_FEATURE_FAIL,
     VERIFY_HARNESS_ERROR,
+    OrchestrationOutcome,
+    OrchestratorLoop,
+    ReviewHandoff,
+    StepInterrupted,
+    StepResult,
 )
 
 
@@ -221,6 +227,34 @@ class LocalCheckpoint:
         self.memo[key] = answer
         self.persist()
 
+    def remember_comparison(self, proof, origin, comparison):
+        """Bind the three observations to this checkpoint, never a verdict."""
+        if (origin.get("state") != "compared" or origin.get("both_failed") or origin.get("unknown")
+                or not origin.get("regression") or comparison["comparison"]["original_missing"]):
+            return
+        current = comparison["proof"]
+        if (current.get("phase") != "pass" or current.get("exit") != 0
+                or not current.get("reports") or current.get("skipped")):
+            return
+        self.data["comparison_sha256"] = digest([proof, origin, comparison])
+        self.persist()
+
+    def pending_comparison(self, scope):
+        """Resume only the interrupted read-only decision on identical evidence."""
+        expected = self.data.get("comparison_sha256")
+        if not self.restoring or not expected:
+            return None
+        journal = self.gate.journal
+        original = journal.result_for("original_tests")
+        origin = journal.result_for("failure_origin")
+        current = journal.result_for("contract_comparison")
+        if digest([original, origin, current]) != expected:
+            return None
+        if (origin["baseline"] != digest(self.gate.original) or original["files"] != scope["originals"]
+                or any(current[k] != scope[k] for k in ("attempt", "candidate", "files", "probes"))):
+            return None
+        return original, origin, current
+
 
 def _record_verdict(journal, result, n):
     journal.record("verify", output={"passed": result.passed, "status": result.status,
@@ -251,7 +285,7 @@ def deliver(gate, executor, instruction, *, resume=None, guard=None):
             else:
                 point.persist()
             return result
-    if resume and (gate.policy.remaining() <= gate.policy.review_seconds or not gate.last_failure):
+    if resume and (not gate.policy.can_dispatch() or not gate.last_failure):
         raise ValueError("没有可继续的失败证据或剩余返修时间")
     if resume:
         last = next((e for e in reversed(j.events()) if e.get("step") == "verify"), {})
@@ -267,26 +301,43 @@ def deliver(gate, executor, instruction, *, resume=None, guard=None):
 
     class Worker:
         def run(self, instruction, **kwargs):
-            left = gate.policy.remaining()
-            reserve = gate.policy.review_reserve()
-            if left <= reserve:
+            policy = gate.policy
+            if not policy.can_dispatch():
                 raise StepInterrupted("Insufficient time for independent verification")
-            gate.progress.report(f"本单剩余 {int(left)} 秒 · 预计复验需 {int(reserve)} 秒")
-            instruction += (f"\n本单当前剩余 {int(left)} 秒，包含复验。请在约 {int(left - reserve)} 秒内"
-                            "完成实现与必要自测并交接，优先修复确定的失败，不重复已完成的检查。")
+            left, reserve = policy.remaining(), policy.review_reserve()
+            window = left - reserve
+            cutoff = time.strftime("%H:%M:%S %Z", time.localtime(time.time() + window))
+            j.record("execution_budget", output={"attempt": gate.attempt + 1, "remaining": left,
+                     "reserve": reserve, "window": window, "previous_review": policy.review_seconds})
+            gate.progress.report(f"本单剩余 {int(left)} 秒 · 本轮执行 {int(window)} 秒 · "
+                                 f"为后续验收预留 {int(reserve)} 秒")
+            instruction += (f"\n本轮执行窗口 {int(window)} 秒，最晚于本机时间 {cutoff} 交接。"
+                            f"请在前 {int(window * 0.8)} 秒内完成修改，余下时间用于必要自测和交接。"
+                            "完成即返回，不重复已完成的检查。到点后 Prax 会在工具空闲时接管独立验收。")
             # Consume the previous repair authorization before starting
             # the writer. A hard crash must not replay an unobserved write.
             if point.data:
                 point.close()
+            policy.handoff_at = policy.deadline - reserve
             try:
                 return executor.run(instruction, **kwargs)
-            except (KeyboardInterrupt, StepInterrupted):
+            except (KeyboardInterrupt, StepInterrupted) as exc:
                 # Only park a candidate if it really differs and the same
                 # structural guard that preceded the write still accepts it.
                 try:
                     current = gate.snapshot(gate.root)
                     if ((current != gate.original or gate.last_failure) and gate.structural().passed
                             and gate.attempt < gate.policy.allowance):
+                        if (isinstance(exc, ReviewHandoff) and policy.handoff_due()
+                                and policy.remaining() > 0
+                                and any((name in exc.edited or str(gate.root / name) in exc.edited)
+                                        and current.get(name) != gate.current.get(name)
+                                        for name in current.keys() | gate.current.keys())):
+                            point.save(current, "verify")
+                            j.record("review_handoff", output={"attempt": gate.attempt + 1,
+                                     "candidate": digest(current), "remaining": policy.remaining()})
+                            gate.progress.report("执行窗口结束 · 已回收空闲执行器，开始独立验收本轮改动")
+                            return StepResult("本轮执行到点，改动待独立验证", session_id=exc.session_id)
                         j.record("step", output={"text": "执行中断，改动待独立验证",
                                                  "interrupted": True}, iteration=gate.attempt)
                         point.save(current, "verify")
@@ -294,6 +345,8 @@ def deliver(gate, executor, instruction, *, resume=None, guard=None):
                 except (OSError, EvidenceError, ValueError, subprocess.SubprocessError):
                     gate.progress.report("无法保存可靠的续跑点，未确认交付")
                 raise
+            finally:
+                policy.handoff_at = None
 
     result = OrchestratorLoop(journal=j, executor=Worker(), verifier=gate, compose=gate.compose,
                               max_iterations=gate.policy.ceiling, stuck_after=0, error_limit=1).run(instruction)

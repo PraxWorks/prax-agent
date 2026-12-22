@@ -7,14 +7,14 @@ import pytest
 
 from prax.core import replay_recovery
 from prax.core.local_replay import EvidenceError
-from prax.core.orchestrator_loop import VerifyResult
+from prax.core.orchestrator_loop import VERIFY_FEATURE_FAIL, VerifyResult
 
 
 def recover(run, tests, probes, *, old=None, records=None, **options):
     return replay_recovery.recover_suites(
         run, "root", {"src/service.py": "stamp"}, tests, probes,
         originals=old, changes=["src/service.py"],
-        failure=EvidenceError("unavailable", phase="collection"),
+        failure=options.pop("failure", EvidenceError("unavailable", phase="collection")),
         report=Mock(), record=records.append if records is not None else Mock(),
         remaining=options.pop("remaining", 120), **options,
     )
@@ -182,3 +182,83 @@ def test_no_retry_without_scope_or_budget(tests, options):
     with pytest.raises(EvidenceError):
         recover(run, tests, {}, **options)
     run.assert_not_called()
+
+
+def test_missing_module_run_cannot_clear_earlier_assertions():
+    tests = ["one/src/test/java/foo/ATest.java", "two/src/test/java/bar/BTest.java"]
+    proof = {"case_files": {"red": tests[0]}, "failure": 1}
+    run, records = Mock(return_value=passed()), []
+    with pytest.raises(EvidenceError, match="原失败保留"):
+        recover(run, tests, {}, failure=EvidenceError("missing", partial=proof), records=records)
+    assert run.call_count == 1 and run.call_args.args[2:] == (tests[1:], {})
+    assert records[0]["proof"] == proof and records[1]["state"] == "pass"
+
+
+@pytest.mark.parametrize("green", [False, True])
+def test_stale_original_retries_first_then_runs_current_single_module_only_for_diagnosis(green):
+    path = "one/src/test/java/foo/ATest.java"
+    probe = {"one/src/test/java/foo/ProbeTest.java": "probe"}
+    old, records = {path: b"unchanged original"}, []
+    run = Mock(side_effect=[EvidenceError("old", phase="compile"), (VerifyResult(green), {"pass": int(green)})])
+    with pytest.raises(EvidenceError):
+        recover(run, [path], probe, old=old, records=records)
+    assert run.call_count == 2 and run.call_args_list[0].kwargs == {"originals": old}
+    assert run.call_args.args[2:] == ([path], probe) and not run.call_args.kwargs
+    assert records[0]["state"] == "blocked" and not records[1]["baseline"]
+
+
+def test_offline_dependency_reuses_last_slot_only_for_buildable_modules():
+    tests = [f"{name}/src/test/java/p/ATest.java" for name in ("core", "app")]
+    probe = {"core/src/test/java/p/ProbeTest.java": "probe"}
+    blocked = EvidenceError("missing jar", phase="dependency")
+    run = Mock(side_effect=[blocked, passed(), blocked, passed()])
+    with pytest.raises(EvidenceError, match="改前通过 1 项，当前通过 1 项") as exc:
+        recover(run, tests, probe, old=dict.fromkeys(tests, b"before"), limit=4, failure=blocked)
+    assert "ProbeTest.java" not in str(exc.value)
+    assert run.call_count == 4 and run.call_args.args[2:] == (tests[:1], probe)
+
+
+@pytest.mark.parametrize("variant", [
+    "complete", "unauthorized", "missing", "skipped", "foreign", "collision", "wrong_exit",
+    "missing_report", "lost_diagnostic", "originals", "green_status_only", "wrong_runner",
+])
+def test_split_only_proves_red_with_complete_disjoint_evidence(variant):
+    tests = ["engine/src/test/java/x/PriceTest.java", "ui/src/test/java/y/RenderTest.java"]
+    bad = {"runner": "maven", "phase": "assertion", "reports": ["red-xml"], "exit": 1,
+           "cases": [("price", "failure")], "case_files": {"price": tests[0]},
+           "pass": 0, "failure": 1, "diagnostics": [{"case": "price", "phase": "assertion",
+                                                     "exception": "AssertionError", "test_line": 7}]}
+    good = {"runner": "maven", "phase": "pass", "reports": ["green-xml"], "exit": 0,
+            "cases": [("label", "pass")], "case_files": {"label": tests[1]}, "pass": 1, "failure": 0}
+    if variant == "missing":
+        good["cases"] = []
+    if variant == "skipped":
+        good["cases"] = [("label", "skipped")]
+    if variant == "foreign":
+        good["case_files"]["label"] = "unrelated.java"
+    if variant == "collision":
+        good.update(cases=[("price", "pass")], case_files={"price": tests[1]})
+    if variant == "wrong_exit":
+        bad["exit"] = 2
+    if variant == "missing_report":
+        good["reports"] = []
+    if variant == "lost_diagnostic":
+        bad["diagnostics"] = []
+    if variant == "green_status_only":
+        good["exit"] = 1
+    if variant == "wrong_runner":
+        bad["runner"] = "pytest"
+    opts = {"allow_repair": variant != "unauthorized", "failure": EvidenceError("missing", partial=bad),
+            "old": dict.fromkeys(tests, b"baseline") if variant == "originals" else None}
+    run = Mock(return_value=(VerifyResult(True), good))
+    if variant != "complete":
+        with pytest.raises(EvidenceError):
+            recover(run, tests, {}, **opts)
+    else:
+        result, proof = recover(run, tests, {}, **opts)
+        assert not result.passed and result.status == VERIFY_FEATURE_FAIL
+        assert proof["repair_only"] and proof["reports"] == ["red-xml", "green-xml"]
+        assert proof["cases"] == [("price", "failure"), ("label", "pass")]
+        assert proof["diagnostics"][0]["test_line"] == 7
+        assert bad["cases"] == [("price", "failure")]
+    assert run.call_count == 1 and run.call_args.args[2] == tests[1:]

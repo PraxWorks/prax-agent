@@ -37,6 +37,15 @@ class StepInterrupted(RuntimeError):
     """A live worker lost its stream. Its side effects must not be replayed."""
 
 
+class ReviewHandoff(StepInterrupted):
+    """A quiescent offline worker was reaped at its scheduled handoff."""
+
+    def __init__(self, session_id: str, edited: set[str]):
+        super().__init__("Execution window ended, candidate requires verification")
+        self.session_id = session_id
+        self.edited = frozenset(edited)
+
+
 @dataclass
 class StepResult:
     """What one executor invocation returns."""

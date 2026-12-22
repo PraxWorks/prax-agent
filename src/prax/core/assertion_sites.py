@@ -85,6 +85,81 @@ def _sites(function):
             stack.append((child, isinstance(node, ast.withitem) and child is node.context_expr))
 
 
+def _guarded_results(function):
+    """Trace a failed, guarded call to the comparison its result would feed."""
+    def assigned(stmt):
+        if (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
+                and isinstance(stmt.targets[0], ast.Name) and isinstance(stmt.value, ast.Call)):
+            return stmt.targets[0].id
+        return None
+
+    for block in ast.walk(function):
+        body = getattr(block, "body", None)
+        if not isinstance(body, list):
+            continue
+        for i, guard in enumerate(body):
+            if (not i or not isinstance(guard, ast.Try) or guard.orelse or guard.finalbody
+                    or len(guard.body) != 1 or len(guard.handlers) != 1):
+                continue
+            expected, actual = assigned(body[i-1]), assigned(guard.body[0])
+            handler = guard.handlers[0]
+            error = handler.type.attr if isinstance(handler.type, ast.Attribute) else getattr(handler.type, "id", None)
+            if (not expected or not actual or expected == actual or len(handler.body) != 1
+                    or error in {None, "Exception", "BaseException"}):
+                continue
+            fail = handler.body[0]
+            if not isinstance(fail, ast.Expr) or not isinstance(fail.value, ast.Call):
+                continue
+            fn = fail.value.func
+            if not (isinstance(fn, ast.Attribute) and fn.attr == "fail"
+                    and isinstance(fn.value, ast.Name) and fn.value.id in {"self", "pytest"}):
+                continue
+            # Stop at any intervening setup, branch or reassignment. Only the
+            # comparison of the two results can own this failure.
+            for stmt in body[i+1:]:
+                if isinstance(stmt, ast.Assert) and isinstance(stmt.test, ast.Compare):
+                    node, args = stmt, [stmt.test.left, *stmt.test.comparators]
+                elif (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
+                      and _assertion_call(stmt.value, False)
+                      and stmt.value.func.attr in {"assertIs", "assertEqual"}):
+                    node, args = stmt.value, stmt.value.args[:2]
+                else:
+                    break
+                operands = [arg.value if isinstance(arg, ast.Subscript) else arg for arg in args]
+                if len(args) == 2 and {x.id for x in operands if isinstance(x, ast.Name)} == {actual, expected}:
+                    yield node, guard.body[0].lineno
+                    break
+
+
+def sole_probe_check(source, name):
+    """Legacy probes have no ordinal. Never guess between multiple checks.
+
+    A single TestCase call can locate an observed failure, but cannot
+    supply an assertion ordinal or count as direct proof of a pass.
+    """
+    try:
+        matches = [fn for method, fn in _definitions(ast.parse(source))
+                   if method == name or method.rpartition(".")[-1] == name]
+        if len(matches) != 1:
+            return None
+        fn = matches[0]
+        checks = list(_sites(fn))
+        if not checks:
+            statements = [s for s in ast.walk(fn) if isinstance(s, ast.stmt)
+                          and s is not fn and not isinstance(s, (ast.For, ast.With))]
+            if len(statements) != 1 or not isinstance(statements[0], ast.Expr):
+                return None
+            call = statements[0].value
+            if (not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute)
+                    or not isinstance(call.func.value, ast.Name) or call.func.value.id != "self"
+                    or not call.func.attr.startswith("assert") or len(call.args) < 2):
+                return None
+            checks = [call]
+        return checks[0].lineno if len(checks) == 1 else None
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+
+
 def _compound(site):
     expression = site.test if isinstance(site, ast.Assert) else site
     comparisons = 0
@@ -148,6 +223,7 @@ def index_python(source: str) -> dict[str, list[dict]]:
             if remaining < 0:
                 return {}
             rows = []
+            guards = dict(_guarded_results(function))
             for i, node in enumerate(sites):
                 line, end = node.lineno, node.end_lineno
                 left = starts[line - 1] + node.col_offset
@@ -158,6 +234,8 @@ def index_python(source: str) -> dict[str, list[dict]]:
                           or (i + 1 < len(sites) and sites[i + 1].lineno <= end))
                 rows.append({"line": line, "end": end, "text": text[:_MAX_TEXT],
                              "compound": shared or len(text) > _MAX_TEXT or _compound(node)})
+                if node in guards and not rows[-1]["compound"]:
+                    rows[-1]["guard_line"] = guards[node]
                 if ((isinstance(node, ast.Assert) and isinstance(node.test, ast.Constant))
                         or not any(n in executable.get(name, ()) for n in range(line, end + 1))):
                     rows[-1]["inactive"] = True
